@@ -111,12 +111,17 @@ There's no built-in scheduler today. To deploy at a specific time:
 
 A first-class scheduling UI in the dashboard is on the roadmap.
 
+### Identify yourself on the host
+
+With only the agent token, a CLI deploy is recorded as *host only*. Run `orbit-agent login` once per Unix account (or set `ORBIT_PERSONAL_TOKEN` in CI) and the deploy is recorded against you. Environments can require this. See [Identified deploys](/docs/teams/identified-deploys).
+
 ## What gets recorded
 
 Every triggered deployment shows up in the dashboard with:
 
 - Trigger source (dashboard click / CLI / API)
-- Triggering user (or PAT name) — even CLI deploys are tagged with the token used
+- The **person** who triggered it, the channel (`dashboard`, `personal token`, `CLI`, `host only`) and the attribution (`verified`, `inferred`, `host only`) — see [Identified deploys](/docs/teams/identified-deploys)
+- Token name when a token was involved
 - Type, version, git_ref
 - Status (`pending`, `running`, `succeeded`, `failed`, `rolled_back`)
 - Maintenance window class (`none`, `migrations`, `drift`, `always`, `failed_rollback`)

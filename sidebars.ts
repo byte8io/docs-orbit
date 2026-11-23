@@ -55,6 +55,15 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Teams',
+      items: [
+        'teams/overview',
+        'teams/roles',
+        'teams/identified-deploys',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Zero-downtime',
       items: [
         'zero-downtime/overview',

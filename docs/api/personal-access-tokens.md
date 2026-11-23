@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: Personal Access Tokens
-description: Issue, scope, rotate, revoke PATs for CI, scripts, and your own tooling. Token format obit_<token>, hashed at rest, shown once.
+description: Issue, scope, rotate, revoke PATs for CI, scripts, and your own tooling. Token format pat_<64 hex>, hashed at rest, shown once.
 ---
 
 # Personal Access Tokens
@@ -14,10 +14,10 @@ PATs authenticate the GraphQL API for non-interactive use: CI/CD, scripts, chato
 ## Format
 
 ```
-obit_<32 hex chars prefix>_<32 hex chars secret>
+pat_<64 hex chars>
 ```
 
-`obit_` (one letter different from `obt_` for agent tokens) + a prefix the dashboard shows for identification + a secret that's hashed at rest. The full string is shown on creation only.
+`pat_` (agent tokens use `obt_`) followed by 64 hex characters (256 bits). The dashboard shows `pat_` plus the first 8 characters for identification; the full string is hashed at rest and shown on creation only.
 
 ## Creating
 
@@ -34,7 +34,7 @@ Store it in your CI secrets manager (GitHub Actions secrets, Vault, etc.). Never
 
 ```bash
 curl -X POST https://orbit.byte8.io/graphql \
-  -H "Authorization: Bearer obit_..." \
+  -H "Authorization: Bearer pat_..." \
   -H "Content-Type: application/json" \
   -d '{"query":"{ environments { id name } }"}'
 ```

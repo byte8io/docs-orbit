@@ -91,3 +91,5 @@ What a token **cannot** do:
 Each token's `last_used_at` is shown in the dashboard. Tokens unused for 90 days are eligible for the auto-prune sweep (configurable per-environment in a future release — today they stay live until manually revoked).
 
 The deployment history shows which token authenticated each run, so post-incident you can trace a bad deploy back to a specific agent.
+
+An agent token identifies the host, not a person. To record *who* ran `orbit-agent deploy` or `cutover`, engineers sign in with their own personal token (`orbit-agent login`); environments can require it. See [Identified deploys](/docs/teams/identified-deploys). Creating and revoking agent tokens is limited to the environment owner and organisation admins when the environment is [shared with a team](/docs/teams/overview).

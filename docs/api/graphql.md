@@ -19,7 +19,7 @@ Single endpoint for queries + mutations + subscriptions. Schema is introspectabl
 Two modes:
 
 1. **Session cookie** — what the dashboard uses. Set by signing in to `auth.byte8.io`. Not usable from scripts.
-2. **Personal Access Token (PAT)** — `Authorization: Bearer obit_<token>`. Right choice for CI, scripts, your own tooling. See [Personal Access Tokens](/docs/api/personal-access-tokens) for issuance + lifecycle.
+2. **Personal Access Token (PAT)** — `Authorization: Bearer pat_<token>`. Right choice for CI, scripts, your own tooling. See [Personal Access Tokens](/docs/api/personal-access-tokens) for issuance + lifecycle.
 
 ```bash
 curl -X POST https://orbit.byte8.io/graphql \
