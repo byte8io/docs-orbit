@@ -71,6 +71,12 @@ For a **full deploy with DB migrations**:
 
 The 503 window covers ONLY steps 7–9 — typically 20–60 seconds for a typical migration. Composer, di:compile, and static-content:deploy (the heavy steps, several minutes combined) happen with the site serving normally from the old release.
 
+### Build parallelism
+
+When a release needs both `setup:di:compile` and `setup:static-content:deploy`, Orbit runs them side by side: they write to different trees (`generated/` and `pub/static`). The static build starts once the compiler has cleared `var/cache` and `generated/metadata`, so the two never race on a file the other is about to read, and the deploy fails before the swap if either step fails. The compiler's output appears in the log after the static build finishes. When one side is a hardlink copy from the previous release (unchanged inputs), there is nothing to overlap and the steps run as before.
+
+The environment setting **Build generated code and static content in parallel** (Magento tab, on by default) is the escape hatch for a store whose static build depends on compiled interceptors from a plugin.
+
 ## The 4 deployment gates
 
 Each gate makes one decision. They run in order:
