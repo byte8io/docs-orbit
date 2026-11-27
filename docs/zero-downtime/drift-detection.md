@@ -14,6 +14,10 @@ A subtle Magento 2 pitfall: bumping a module's `setup_version` in `etc/module.xm
 
 **With Orbit's drift detection**: caught before the swap. `setup:upgrade` runs in the new release; the storefront comes up clean.
 
+:::tip Native status checks
+With [native status checks](./native-status-checks.md) enabled, module versions, patches, the declarative schema and theme registrations are read directly, so a registration-only change is recognised as such and never mistaken for a schema migration.
+:::
+
 ## What gets checked
 
 After `setup:db:status` returns clean, the agent compares two states:

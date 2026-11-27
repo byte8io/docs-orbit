@@ -8,6 +8,10 @@ description: Optional Orbit step that runs bin/magento app:config:import between
 
 Optional per-environment flag. When enabled, Orbit runs `bin/magento app:config:import` between `setup:upgrade` and the symlink swap. This pushes any changes from `app/etc/config.php` (the env-agnostic configuration file) into the database.
 
+:::tip Native status checks
+With [native status checks](./native-status-checks.md) enabled, Orbit computes the config-import hash itself and skips the import without booting Magento when nothing changed.
+:::
+
 ## Background
 
 Magento 2 splits configuration across two files:
