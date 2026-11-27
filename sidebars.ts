@@ -71,6 +71,7 @@ const sidebars: SidebarsConfig = {
         'zero-downtime/maintenance-window',
         'zero-downtime/traffic-hold',
         'zero-downtime/migration-intelligence',
+        'zero-downtime/safe-schema-split',
         'zero-downtime/release-safety',
         'zero-downtime/allowlist-ips',
         'zero-downtime/drift-detection',

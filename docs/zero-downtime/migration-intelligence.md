@@ -68,6 +68,10 @@ Treat a `low`-confidence forecast as "at least this long."
 - Throughput constants are deliberately conservative for mid-range hosting. Your NVMe box will usually beat the estimate.
 - Data patches are listed, not costed. There is no static analysis that can predict arbitrary PHP; anyone claiming otherwise is guessing too.
 
+## From forecast to fewer windows
+
+The forecast tells you how long the window will be. The [safe-schema split](./safe-schema-split) uses the same analysis to make most windows not happen: when every schema change is backward compatible, the schema is applied with the store open and the window covers data patches only, or does not open at all.
+
 ## Where the results appear
 
 - **Deploy log** — summary line plus per-change detail while the deploy runs.
