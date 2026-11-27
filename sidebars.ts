@@ -51,6 +51,7 @@ const sidebars: SidebarsConfig = {
         'deployments/deploy-types',
         'deployments/triggering',
         'deployments/rollback',
+        'deployments/notifications',
       ],
     },
     {
