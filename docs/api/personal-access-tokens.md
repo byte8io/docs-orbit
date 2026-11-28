@@ -21,7 +21,7 @@ pat_<64 hex chars>
 
 ## Creating
 
-Dashboard → **Profile → Personal Access Tokens → New Token**.
+Dashboard → **Settings → Personal Access Tokens → New Token**. Organisation members invited to a shared environment create their own token here too; it carries their identity, and the owner cannot issue one for them.
 
 1. Name the token (e.g. `github-actions-prod-deploys`, `chatops-bot`, `migration-script-2026-05`). Names are searchable in the audit log.
 2. Optionally set an **expiry** (30 days, 90 days, 1 year, never). Tokens with an expiry are auto-revoked at the deadline.
@@ -50,7 +50,7 @@ There's no per-PAT scope today (no "this PAT can only create deployments on Prod
 The blast radius if a PAT leaks is therefore the same as your user account being compromised. Mitigations:
 - Set expiries
 - Use one PAT per use case (so revocation is granular)
-- Audit `last_used_at` regularly (dashboard → Profile → PATs)
+- Audit `last_used_at` regularly (dashboard → Settings → Personal Access Tokens)
 - Rotate on any suspicion of leak
 
 ## CI patterns
@@ -122,7 +122,7 @@ curl -fsSL -X POST https://orbit.byte8.io/graphql \
 ## Rotation
 
 ```
-1. Dashboard → Profile → PATs → Generate (new token, descriptive name)
+1. Dashboard → Settings → Personal Access Tokens → Generate (new token, descriptive name)
 2. Update your CI secret with the new token
 3. Run one job to verify the new token works
 4. Dashboard → revoke the old token
@@ -136,7 +136,7 @@ Rotate on:
 
 ## Revoking
 
-Dashboard → Profile → PATs → **Revoke** next to the token.
+Dashboard → Settings → Personal Access Tokens → **Revoke** next to the token.
 
 After revoke:
 - All future requests with that token return `401 Unauthorized`
@@ -147,7 +147,7 @@ Revoke immediately if a token leaks. Generate a replacement, update consumers, t
 
 ## Auditing
 
-Dashboard → Profile → PATs shows:
+Dashboard → Settings → Personal Access Tokens shows:
 
 - Token name + prefix (so you can match against logs)
 - Creation date
