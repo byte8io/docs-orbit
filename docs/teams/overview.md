@@ -16,12 +16,16 @@ Agencies and hosters are multi-person. Before teams, everyone shared one login, 
 
 ## Set-up in four steps
 
-1. **Create an organisation** at [app.byte8.io/account/team](https://app.byte8.io/account/team). Organisations are platform-wide; one serves every Byte8 product.
+1. **Create an organisation** at [app.byte8.io/account/team](https://app.byte8.io/account/team). Organisations are platform-wide; one serves every Byte8 product. Any account with a Byte8 subscription of its own can create one; an account whose only access is inherited through someone else's organisation cannot.
 2. **Invite colleagues** by email and pick a role. They get a link that works for seven days and must sign in with that exact address. If they have no Byte8 account yet, the link takes them through sign-up first.
 3. **Share an environment**: open it in Orbit, find the **Team** card, choose the organisation. Only the owner can do this, the owner must be an owner or admin of that organisation, and the owner's Orbit plan must be **Agency**.
 4. Members sign in to Orbit with their own account and see the shared environment. Members who have no Orbit subscription of their own inherit access through the organisation: an Orbit tile marked *Via \<organisation\>* appears on their [app.byte8.io](https://app.byte8.io) dashboard, and they can open [orbit.byte8.io](https://orbit.byte8.io) directly.
 
 Detach at any time by choosing **Nobody** in the same card. Members lose access immediately.
+
+## Managing the organisation
+
+The same Team page holds the organisation's settings. Owners and admins rename it; only the owner deletes it. Deleting removes every member and pending invitation. Environments that were shared with it stay with their owners and show *Organisation no longer available* in the Team card until the owner picks another organisation or **Nobody**.
 
 ## What members see
 
