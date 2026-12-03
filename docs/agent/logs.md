@@ -8,6 +8,8 @@ description: Tail the agent's log with orbit-agent logs (a thin journalctl wrapp
 
 The agent logs to journald when run as a systemd service (the production setup) and to stdout when run in foreground mode.
 
+Under Supervisor (on [managed hosts](./managed-hosts/overview.md) such as Maxcluster) there is no journal. The agent's output goes to `~/.local/state/orbit-agent/orbit-agent.log`, and `orbit-agent logs` tails that file instead — same command. `--since` and `--pager` apply to the journal only.
+
 ## `orbit-agent logs` (v0.3.3+)
 
 A thin shell wrapper around `journalctl -u orbit-agent.service`, discoverable as a subcommand so you don't have to remember the journalctl flag set.

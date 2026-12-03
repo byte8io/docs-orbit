@@ -7,7 +7,7 @@ description: Run orbit-agent on shared / managed Magento hosting (Maxcluster, Cl
 # Managed hosts overview
 
 :::info Status
-Managed-host profiles are in active development. The flags and recipes below describe the target shape; Maxcluster is the first profile being implemented and lands in `v0.7.0`. Until then, this page is a design preview — get in touch if you'd like to be a launch customer.
+Maxcluster is the first managed-host profile and is supported from `orbit-agent` v0.17.0. Other providers are not yet supported — get in touch if you need one.
 :::
 
 The standard [orbit-agent install](/docs/agent/install) and [systemd setup](/docs/agent/systemd) assume a Linux VPS where the deploy user can run `sudo systemctl …` and write to `/etc/`. That's the right model for self-managed hosting (DigitalOcean droplets, Hetzner Cloud, your own metal, AWS EC2).
@@ -21,7 +21,7 @@ Orbit handles this via a **host profile**: a flag on `orbit-agent init` (or auto
 | Profile | Process supervisor | FPM reload | Vhost config | Status |
 |---|---|---|---|---|
 | `self-hosted` (default) | systemd | `sudo systemctl reload php-fpm` (via sudoers carve-out) | Edit `/etc/nginx/sites-available/...` directly | Stable since v0.3.0 |
-| [`maxcluster`](/docs/agent/managed-hosts/maxcluster) | Supervisor (per-user) | `cluster-control php:restart` | Maxcluster panel / support ticket | Target v0.7.0 |
+| [`maxcluster`](/docs/agent/managed-hosts/maxcluster) | Supervisor (per-user) | `cluster-control php:restart`, run by the agent | `htdocs` symlink to `current/pub` | Supported from v0.17.0 |
 | `cloudways`, `plesk`, `cpanel`, ... | — | — | — | Not yet — open an issue or get in touch if you need one |
 
 Auto-detection: if you don't pass `--host-profile`, `orbit-agent init` probes the environment. `command -v cluster-control` resolving → `maxcluster`. Future profiles will add their own probes. The flag is an escape hatch for cases where probing is wrong.
@@ -30,34 +30,35 @@ Auto-detection: if you don't pass `--host-profile`, `orbit-agent init` probes th
 
 Concretely, when `--host-profile` is anything other than `self-hosted`:
 
-1. **No `/var/www/` chown/setgid step.** The deploy path lives somewhere under your home directory (e.g. `/srv/<customer>/htdocs/<store-key>/`), where you already have full write access. The group is already correct.
-2. **No systemd unit.** Replaced by Supervisor (or the provider's equivalent). Restarting the agent is `supervisorctl restart orbit-agent` — no sudo.
-3. **No `/etc/sudoers.d/orbit-deploy` carve-out.** PHP-FPM reload goes through the provider's CLI or API, sourced from `$ORBIT_FPM_RELOAD_CMD` in `~/orbit-agent.env`.
-4. **The nginx vhost is not your file to edit.** `orbit-agent init` prints docroot + include lines to send to the provider via ticket/panel; it doesn't try to write the file.
-5. **`orbit-agent logs` reads a tail-able file** (`~/var/log/orbit-agent.log`) instead of `journalctl`, since you don't have a journal namespace on managed hosts.
+1. **No chown/setgid step.** The deploy path lives in a directory you already own (on Maxcluster, under `/var/www/share/<domain>/`), and PHP-FPM runs as your user, so ownership is already correct.
+2. **No systemd unit.** `orbit-agent init --supervisor` runs the agent under Supervisor instead. Restarting the agent is `supervisorctl restart orbit-agent` — no sudo.
+3. **No `/etc/sudoers.d/orbit-deploy` carve-out.** The agent restarts PHP-FPM itself through the provider's CLI, right after each release switch. On Maxcluster that is `cluster-control`, authenticated with a Personal Access Token kept in `~/orbit-agent.env`.
+4. **The nginx vhost is not your file to edit.** `orbit-agent init` prints how to point the provider's document root at the live release; it doesn't try to write web server config.
+5. **`orbit-agent logs` reads a file** (`~/.local/state/orbit-agent/orbit-agent.log`) instead of `journalctl`, since there is no journal you can read on managed hosts.
 
 ## Picking a deploy path on managed hosting
 
 Managed hosts give you a single home tree to work inside. The deploy path needs to be:
 
-- Under your home, or under the doc-root the provider has assigned you (e.g. `/srv/<customer>/htdocs/`)
+- In a directory you can write to
 - Empty or non-existent at first run (`orbit-agent init` creates `releases/`, `shared/`, `current` inside it)
-- The path the provider's nginx vhost will eventually serve from (`<deploy-path>/current/pub`)
+- Outside the document root itself — the web server ends up serving `<deploy-path>/current/pub`
 
-For Maxcluster the conventional choice is `/srv/<customer>/htdocs/<store-key>/` — see the [Maxcluster](/docs/agent/managed-hosts/maxcluster) page for the exact recipe.
+On Maxcluster a good choice is `/var/www/share/<domain>/magento`, next to the domain's `htdocs` — see the [Maxcluster](/docs/agent/managed-hosts/maxcluster) page for the exact recipe.
 
 ## What you still need from the provider
 
-Two one-time asks per managed-host install:
+Three one-time steps per managed-host install:
 
-1. **Activate Supervisor on your account** (or equivalent) if not already on. Each provider has a different process — Maxcluster's [KB article](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center) walks through it.
-2. **Point your nginx vhost docroot at `<deploy-path>/current/pub`** and include the orbit-managed `<deploy-path>/shared/nginx.conf` snippet. On Maxcluster this is a support ticket; on Cloudways it'd be a panel form.
+1. **Activate Supervisor on your account** if it isn't already. On Maxcluster this is a switch in the Managed Center — their [KB article](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center) walks through it.
+2. **Create an API token** the agent can use to restart PHP-FPM. On Maxcluster that's a Personal Access Token.
+3. **Point the document root at `<deploy-path>/current/pub`.** On Maxcluster you do this yourself by making the domain's `htdocs` a symlink.
 
-These are not ongoing requirements — they're set once at onboarding, then every subsequent deploy runs without touching the provider.
+These are set once at onboarding. Every later deploy runs without touching the provider's panel.
 
 ## When to skip a host profile
 
-If your provider gives full root access to a VPS (Hetzner Cloud, AWS EC2, DigitalOcean, bare metal), use `--host-profile=self-hosted` (the default) and follow the [standard onboarding](/docs/getting-started/quick-start). The managed-host profiles trade flexibility (you can't customise the nginx config in-place) for security and tight integration with the provider's stack — that's only worth doing when you have to.
+If your provider gives full root access to a VPS (Hetzner Cloud, AWS EC2, DigitalOcean, bare metal), use `--host-profile=self-hosted` (the default) and follow the [standard onboarding](/docs/getting-started/quick-start). A managed-host profile exists to work without root; it has nothing to offer on a server where you have it.
 
 ## What's the same regardless of profile
 

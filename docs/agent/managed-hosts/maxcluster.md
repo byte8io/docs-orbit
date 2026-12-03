@@ -1,177 +1,202 @@
 ---
 sidebar_position: 2
 title: Maxcluster
-description: Install orbit-agent on Maxcluster's managed Magento hosting. Supervisor for the agent process, cluster-control for PHP-FPM reload, no sudo required.
+description: Install orbit-agent on Maxcluster's managed Magento hosting. Supervisor runs the agent, cluster-control restarts PHP-FPM after each deploy, and nothing needs sudo.
 ---
 
 # Maxcluster
 
-:::info Status
-Maxcluster support targets `orbit-agent v0.7.0`. The flags described below (`--host-profile`, `--pa-token`, `--maxcluster-cluster`, `--maxcluster-server`) are not yet implemented. This page documents the target onboarding flow so prospective customers can validate the shape before we ship.
+:::info Requires orbit-agent v0.17.0 or later
+Check with `orbit-agent --version`. Older agents accept `--host-profile maxcluster` but still expect sudo and systemd.
 :::
 
-[Maxcluster](https://maxcluster.de/) is one of the largest managed-Magento hosting providers in DACH. Customers SSH in as an unprivileged user (`m12345`-style), with PHP-FPM and nginx managed centrally via the [`app.maxcluster.de`](https://app.maxcluster.de/) panel. There's no root and no `/etc/` write — orbit-agent runs under Supervisor and shells out to `cluster-control` for service reloads.
+[Maxcluster](https://maxcluster.de/) is one of the largest managed-Magento hosts in DACH. You SSH in as an unprivileged user (`web-user`). There is no root and no sudo, and nginx and PHP-FPM are managed for you through the Managed Center.
 
-This page assumes you've already onboarded a Magento install on Maxcluster and have working SSH access. If not, that's a Maxcluster support task — Orbit doesn't provision the OS or the initial install.
+On a Maxcluster server, Orbit therefore works differently in three places:
 
-## Prerequisites checklist
+- **The agent runs under Supervisor**, not systemd.
+- **PHP-FPM is restarted through `cluster-control`**, Maxcluster's own command-line tool, not through `sudo systemctl`.
+- **You don't edit an nginx vhost.** Your domain's document root becomes a symlink to the live release.
 
-Before running `orbit-agent init`, line these up via the Maxcluster panel or a support ticket:
+Everything else — the deploy pipeline, the dashboard, rollbacks — is the same as on any other server.
 
-- [ ] **Supervisor activated** for your customer account ([Maxcluster KB: Installation von Supervisor](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center))
-- [ ] **Personal API token** — generate one in `app.maxcluster.de` → API. Minimum scope: `php:restart`. Format: `pa_...`
-- [ ] **Your cluster + server identifiers** — visible in the Maxcluster panel (e.g. cluster `C-999`, server `srv-a`)
-- [ ] **Deploy path decided** — conventionally `/srv/<customer>/htdocs/<store-key>/`, freshly created and empty
-- [ ] **SSH deploy key** added to your repo's GitHub deploy keys (same as self-hosted — `cat ~/.ssh/id_ed25519.pub`)
-- [ ] **`~/.config/composer/auth.json`** populated with your Magento Marketplace credentials
+This page assumes you have a Magento store on Maxcluster and working SSH access.
 
-Smoke-test that `cluster-control` works as your SSH user before touching orbit:
+## Before you start
 
-```bash
-cluster-control login --pa_token="$PA_TOKEN"
-cluster-control php:restart C-999 srv-a
-cluster-control logout
-```
+You need four things from the Managed Center:
 
-If any of those fail, fix that with Maxcluster support before continuing — orbit-agent can't recover from a broken control plane.
+1. **Supervisor, activated.** Go to **Zugriff & Verwaltung → Supervisor**, choose **Supervisor installieren**, then switch it to **aktiviert**. ([Maxcluster guide](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center))
+2. **A Personal Access Token (PAT).** Click your user name → **Meine Daten → Personal Access Token**, create one, and give it access to the cluster your store runs on. The token is shown once, so copy it straight away. ([Maxcluster guide](https://knowledge.maxcluster.de/personal-access-token))
+3. **Your cluster id and server id**, for example `C-1234` and `srv-a`. Both are shown in the Managed Center.
+4. **The PHP version your site runs on**, for example 8.3.
 
-## Install + initialise
+Two things are the same as on any other host:
 
-The one-liner from [Install the agent](/docs/agent/install) works as-is on Maxcluster. It falls back to `~/.local/bin/orbit-agent` when not run as root, and Supervisor will find it there.
+- An SSH deploy key added to your Git repository (`cat ~/.ssh/id_ed25519.pub`).
+- Magento Marketplace credentials in `~/.config/composer/auth.json`.
+
+:::tip Set an expiry reminder
+If you give the token an expiry date, put a reminder in your calendar. When the token expires, deploys start failing at the PHP-FPM restart and roll back. See [Rotating the token](#rotating-the-token).
+:::
+
+## Install and initialise
+
+Install the agent with the [standard one-liner](/docs/agent/install). Without root it installs to `~/.local/bin/orbit-agent`.
 
 ```bash
 curl -fsSL https://get.byte8.io/orbit-agent | sh
 orbit-agent --version
 ```
 
-Then run `init` with the Maxcluster profile:
+Then run `init`. Put the token in an environment variable rather than on the command line, so it stays out of your shell history:
 
 ```bash
+export ORBIT_MAXCLUSTER_PA_TOKEN='<your personal access token>'
+
 orbit-agent init \
-  --host-profile          maxcluster \
-  --token                 obt_... \
-  --server-url            https://orbit.byte8.io \
-  --deploy-path           /srv/<customer>/htdocs/<store-key> \
-  --pa-token              pa_... \
-  --maxcluster-cluster    C-999 \
-  --maxcluster-server     srv-a
+  --token               obt_... \
+  --server-url          https://orbit.byte8.io \
+  --deploy-path         /var/www/share/example.com/magento \
+  --maxcluster-cluster  C-1234 \
+  --maxcluster-server   srv-a \
+  --supervisor
 ```
 
-What this does, differently from `--host-profile=self-hosted`:
+`init` recognises a Maxcluster server by the presence of `cluster-control`, so you don't need `--host-profile maxcluster`. Pass it only if detection gets it wrong.
 
-- **Builds the deploy tree under your home** — no `sudo chown` / `chmod 2775` step. The directory perms inherit from your user, which is what php-fpm runs as on Maxcluster anyway.
-- **Writes a Supervisor conf** to `~/etc/supervisor/conf.d/orbit-agent.conf` instead of a systemd unit.
-- **Defaults `ORBIT_FPM_RELOAD_CMD`** to `cluster-control php:restart C-999 srv-a` in `~/orbit-agent.env`. The agent will run this command after each successful deploy to reload OPcache on the new release.
-- **Stores the PA token** in `~/orbit-agent.env` (mode 0600) so the agent can `cluster-control login` on startup.
-- **Prints panel instructions** for the vhost docroot rather than nginx config to paste.
+Choose a deploy path next to your domain's `htdocs`, not inside it. `init` creates `releases/`, `shared/` and (after the first deploy) the `current` symlink there.
 
-## Start the agent under Supervisor
+What `init` does on Maxcluster:
+
+- **Creates the deploy tree** as your user. There is no `chown` or group step, because PHP-FPM runs as the same user.
+- **Saves your settings** to `~/orbit-agent.env`, readable only by you. This includes the token.
+- **Registers the server** with Orbit.
+- **Starts the agent under Supervisor** (`--supervisor`): it writes `orbit-agent.conf` into your Supervisor `conf.d` directory and loads it. The agent now survives reboots and restarts itself if it stops.
+- **Prints the remaining steps**, which are the next two sections.
+
+To try the agent in the foreground first, leave out `--supervisor`, run `orbit-agent`, and re-run `init` with `--supervisor` once you're happy.
+
+## Tell Orbit which PHP to use on the command line
+
+The PHP version you choose in the Managed Center applies to PHP-FPM only. Commands run over SSH — `bin/magento`, `composer` — keep using the server's default PHP, which may be a different version.
+
+In the Orbit dashboard, open the environment and set **PHP CLI Binary** to the version your site runs on:
+
+```
+/usr/bin/php8.3
+```
+
+To see which versions are installed: `ls /usr/bin/php[0-9]*`
+
+If you skip this, `setup:upgrade` and `setup:di:compile` can run on the wrong PHP version.
+
+## Point your domain at the release
+
+Maxcluster serves each domain from `/var/www/share/<domain>/htdocs`. After your **first successful deploy**, make that path a symlink to the live release:
 
 ```bash
-supervisorctl reread     # discover the new conf file
-supervisorctl update     # load it
-supervisorctl start orbit-agent
-supervisorctl status     # orbit-agent  RUNNING   pid 12345, uptime 0:00:05
+ln -sfn /var/www/share/example.com/magento/current/pub /var/www/share/example.com/htdocs
 ```
 
-Tail the log:
+If `htdocs` is a real directory today, move it aside first (`mv htdocs htdocs.before-orbit`). Maxcluster describes this in [Document Root anpassen](https://knowledge.maxcluster.de/anpassen-des-document-root).
+
+You do this once. From then on, each deploy switches `current`, and the domain follows.
+
+## How PHP-FPM is restarted after a deploy
+
+PHP-FPM keeps compiled code in memory (OPcache). After a deploy switches to the new release, PHP-FPM has to be restarted, or it keeps serving the old code.
+
+The agent does this for you. Right after it switches the release, it runs:
 
 ```bash
-tail -F ~/var/log/orbit-agent.log
-# or via orbit-agent's wrapper, which auto-picks the right backend per host profile:
-orbit-agent logs
+cluster-control php:restart C-1234 srv-a --pa_token=<your token>
 ```
 
-In the Orbit dashboard, the environment row should flip to **online** with a recent `last_seen_at` within a couple seconds.
+A few things worth knowing:
 
-## Vhost configuration (one-time, via Maxcluster support)
+- **The token is passed to that one command.** The agent never runs `cluster-control login` or `cluster-control logout`. If you or a colleague are logged in to `cluster-control` on the server, the agent leaves that alone, and your logging out doesn't affect the agent.
+- **The token doesn't appear in deploy logs.** The log shows `--pa_token="$ORBIT_MAXCLUSTER_PA_TOKEN"`, not the value.
+- **A failed restart fails the deploy.** The agent retries once after five seconds. If that fails too, the deploy is marked failed and Orbit rolls back to the previous release, so the site never runs new files with old compiled code. The deploy log shows what `cluster-control` reported.
+- **It also runs on rollback**, because a rollback switches releases too.
+- **Don't add the same command to your post-deploy hook.** PHP-FPM would restart twice.
 
-Open a Maxcluster ticket asking them to:
+### Restart or reload
 
-1. Point the vhost for your domain at document root `<deploy-path>/current/pub`
-2. Include the orbit-managed `<deploy-path>/shared/nginx.conf` snippet inside the server block
-3. Confirm the PHP version matches your `composer.lock` platform requirement
+`php:restart` stops and starts PHP-FPM. Requests that are in progress at that moment are cut off.
 
-Template ticket text:
-
-> Hallo, könnten Sie bitte den Vhost für `mystore.example.com` auf Cluster `C-999`, Server `srv-a` wie folgt konfigurieren:
->
-> - **Document root:** `/srv/<customer>/htdocs/<store-key>/current/pub`
-> - **nginx include:** `/srv/<customer>/htdocs/<store-key>/shared/nginx.conf` innerhalb des `server` blocks
-> - **PHP version:** 8.3 (oder die Version aus unserer `composer.lock`)
->
-> Der `current` symlink wird vom orbit-agent bei jedem Deploy gewechselt; beide Pfade sind nach dem ersten Deploy stabil.
-
-Once Maxcluster confirms, trigger your first deploy from the Orbit dashboard. From this point on, every subsequent deploy runs unattended — no further panel work or tickets.
-
-## Upgrading the agent
+Some servers' `cluster-control` also offers `php:reload`, which lets in-progress requests finish first. `init` checks for it and tells you if it's available. To use it, re-run `init` with:
 
 ```bash
-orbit-agent self-upgrade
-supervisorctl restart orbit-agent
-orbit-agent --version
+--maxcluster-php-command php:reload
 ```
 
-No sudo. From `v0.7.0+`, `orbit-agent self-upgrade --restart` will detect the Maxcluster profile and run the `supervisorctl restart` automatically — single command, zero privilege.
+You can check yourself with `cluster-control list`.
 
-## How OPcache reset works on each deploy
+### Doing without cluster-control
 
-After the symlink swap, the agent runs `$ORBIT_FPM_RELOAD_CMD`. On Maxcluster, that's:
+The Maxcluster flags are optional. If you leave out the token, cluster id and server id, the agent does not restart PHP-FPM, and `init` tells you so. You then need to clear OPcache yourself in the environment's **post-deploy hook**.
+
+## Day-to-day commands
+
+No sudo is needed for any of these.
+
+| Task | Command |
+|---|---|
+| Is the agent running? | `supervisorctl status orbit-agent` |
+| Watch the agent's log | `orbit-agent logs` |
+| Restart the agent | `supervisorctl restart orbit-agent` |
+| Upgrade the agent and restart it | `orbit-agent self-upgrade --restart` |
+| List agents on this server | `orbit-agent ls` |
+
+The log file is `~/.local/state/orbit-agent/orbit-agent.log`. Supervisor rotates it at 10 MB and keeps five old files.
+
+With [several environments on one server](/docs/agent/multiple-environments), each named instance gets its own Supervisor program: `--name staging` becomes `orbit-agent-staging`.
+
+## Rotating the token
+
+When you replace the Personal Access Token, re-run `init` with the new one. You only need to pass what changed — the cluster and server ids are kept:
 
 ```bash
-cluster-control php:restart C-999 srv-a
+export ORBIT_MAXCLUSTER_PA_TOKEN='<new token>'
+
+orbit-agent init \
+  --token        obt_... \
+  --server-url   https://orbit.byte8.io \
+  --deploy-path  /var/www/share/example.com/magento \
+  --supervisor
 ```
 
-This reloads all PHP-FPM workers for your cluster + server, which clears Magento's compiled DI factories, autoload class maps, and OPcache. Without this step, Magento would keep serving the previous release's compiled code for up to `opcache.revalidate_freq` seconds — typically minutes — which defeats atomic releases.
-
-If you want to verify it ran, the agent log shows:
-
-```
-INFO orbit_agent::executor: fpm reload command exit=0 cmd="cluster-control php:restart C-999 srv-a"
-```
-
-If `ORBIT_FPM_RELOAD_CMD` is left empty in `~/orbit-agent.env`, the agent skips the reload. You'd only do that intentionally — Maxcluster's default OPcache settings make this required for correctness.
+On an existing deploy tree, `init` only rewrites the settings file and restarts the agent. It doesn't touch your releases.
 
 ## Troubleshooting
 
-| Symptom | Likely cause | Fix |
+| What you see | Likely cause | What to do |
 |---|---|---|
-| `cluster-control: command not found` during init | Maxcluster CLI not on `$PATH` | `which cluster-control` — usually `/usr/local/bin/`; if missing entirely, open a support ticket |
-| Agent registers but FPM reload fails on deploy | PA token expired or scoped too narrowly | Re-generate the token in `app.maxcluster.de` → API; update `ORBIT_MAXCLUSTER_PA_TOKEN` in `~/orbit-agent.env`; `supervisorctl restart orbit-agent` |
-| `supervisorctl: command not found` | Supervisor not yet activated on your account | Open a Maxcluster ticket — see [their KB article](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center) |
-| Deploy completes successfully but storefront still serves old code | OPcache not flushed | Confirm `cluster-control php:restart` ran successfully in the agent log; if it failed, fix the PA token / cluster ID and redeploy |
-| `Permission denied` on deploy path during init | Deploy path is outside your home / `/srv/<customer>/` tree | Move to `/srv/<customer>/htdocs/...`; rerun init |
-| Storefront 502 after first deploy | Maxcluster hasn't pointed the vhost at `<deploy-path>/current/pub` yet | Open the vhost ticket above; until then the deploy tree exists but no nginx server is routing to it |
-| `cluster-control login` returns "Session expired" mid-deploy | Token TTL shorter than your deploy duration | Agent will auto-relogin from `v0.7.0+`; until then, configure a longer session TTL with Maxcluster support |
+| `init` says "no Supervisor configuration directory found" | Supervisor isn't activated for the account | Activate it in the Managed Center (**Zugriff & Verwaltung → Supervisor**), then re-run `init --supervisor` |
+| `init` wrote the program file but "could not be told to load it" | `supervisorctl` isn't usable from your shell | Run `supervisorctl reread && supervisorctl update` yourself, or reload Supervisor from the Managed Center. `init` prints the exact file path |
+| `supervisorctl status` shows `FATAL` | The agent exited repeatedly on start, usually a wrong agent token or server URL | Read `orbit-agent logs --no-follow`, fix `~/orbit-agent.env` by re-running `init`, then `supervisorctl restart orbit-agent` |
+| Deploy fails at "Restarting PHP-FPM (cluster-control)" and rolls back | The token expired, was revoked, or doesn't cover this cluster; or the cluster/server id is wrong | The deploy log shows `cluster-control`'s message. Fix the cause, then see [Rotating the token](#rotating-the-token) |
+| Agent log warns "Maxcluster host, but no cluster-control settings" | `init` ran without the token, cluster id and server id | Re-run `init` with all three, or clear OPcache in the post-deploy hook |
+| Deploy is green but the storefront shows old code | PHP-FPM wasn't restarted | Check the deploy log for the "Restarting PHP-FPM" step. If it's missing, the Maxcluster settings aren't configured — see the row above |
+| `setup:upgrade` fails with PHP version or deprecation errors | Command-line PHP differs from the site's PHP | Set **PHP CLI Binary** on the environment — see [above](#tell-orbit-which-php-to-use-on-the-command-line) |
+| Storefront returns 404 or 502 after the first deploy | `htdocs` doesn't point at the release yet | [Point your domain at the release](#point-your-domain-at-the-release) |
+| `init --systemd` is rejected | There is no systemd access on Maxcluster | Use `--supervisor` |
 
-## What's different from self-hosted
+## What's different from a self-hosted server
 
-| Concern | Self-hosted | Maxcluster |
+| | Self-hosted | Maxcluster |
 |---|---|---|
-| Process supervisor | systemd | Supervisor |
-| Restart command | `sudo systemctl restart orbit-agent` | `supervisorctl restart orbit-agent` |
-| FPM reload | `sudo systemctl reload php-fpm` (sudoers carve-out) | `cluster-control php:restart C-999 srv-a` |
-| nginx vhost | Edit `/etc/nginx/sites-available/<store>.conf` | Maxcluster support ticket (one-time) |
-| Deploy path convention | `/var/www/<store>/` (root pre-creates) | `/srv/<customer>/htdocs/<store>/` (you create) |
-| Log backend | `journalctl -u orbit-agent` | `tail -F ~/var/log/orbit-agent.log` |
-| `~/.config/composer/auth.json` | Standard | Standard (works the same) |
-| SSH deploy keys | Standard | Standard (works the same) |
-
-## What's the same
-
-- Same deploy pipeline. `git clone` → `composer install` → `setup:upgrade` (conditional) → `di:compile` → `static-content:deploy` → symlink swap → health check.
-- Same `~/orbit-agent.env`, same dashboard, same GraphQL API.
-- Same `orbit-agent self-upgrade`, `orbit-agent logs`, `orbit-agent deploy` subcommands.
-- Same atomic-release tree (`releases/`, `shared/`, `current` symlink).
-- Same auto-rollback on health-check failure.
-- Same drift detection, maintenance-mode rules, allowlist-IP behaviour.
-
-## Day-to-day after onboarding
-
-Identical to self-hosted: click **Deploy** in the dashboard, or `ssh <maxcluster> 'orbit-agent deploy --type full'` from your laptop or CI. The Supervisor + cluster-control plumbing is invisible after the first install.
+| Keeps the agent running | systemd (`init --systemd`) | Supervisor (`init --supervisor`) |
+| Restart the agent | `sudo systemctl restart orbit-agent` | `supervisorctl restart orbit-agent` |
+| PHP-FPM after a deploy | Your post-deploy hook, e.g. `sudo systemctl reload php-fpm` | The agent runs `cluster-control php:restart` |
+| Web server config | You edit the nginx vhost | `htdocs` symlink; Maxcluster manages nginx |
+| File ownership | Deploy tree shared with the `www-data` group | Not needed — PHP-FPM runs as your user |
+| Agent log | `journalctl -u orbit-agent` | `~/.local/state/orbit-agent/orbit-agent.log` |
+| Command-line PHP | Usually the system default | Set **PHP CLI Binary** per environment |
 
 ## Related
 
-- [Managed hosts overview](/docs/agent/managed-hosts/overview) — the host-profile concept in general
+- [Managed hosts overview](/docs/agent/managed-hosts/overview) — how host profiles work
 - [`orbit-agent init`](/docs/agent/init) — full flag reference
-- [Self-upgrade](/docs/agent/self-upgrade) — keep the agent current
+- [Self-upgrade](/docs/agent/self-upgrade) — keeping the agent current
