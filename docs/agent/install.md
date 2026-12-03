@@ -101,5 +101,5 @@ The deploy tree at `/var/www/magento` is left alone — `current` keeps pointing
 
 - [`orbit-agent init`](/docs/agent/init) — register the agent with the control plane and set up the deploy tree
 - [Run as a systemd service](/docs/agent/systemd) — for production
-- [Managed hosts](/docs/agent/managed-hosts/overview) — if your host gives you no sudo (Maxcluster)
+- [Managed hosts](/docs/agent/managed-hosts/overview) — if your host gives you no sudo (Maxcluster, Hypernode)
 - [Self-upgrade](/docs/agent/self-upgrade) — when a new version ships

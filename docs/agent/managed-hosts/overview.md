@@ -7,7 +7,7 @@ description: Run orbit-agent on shared / managed Magento hosting (Maxcluster, Cl
 # Managed hosts overview
 
 :::info Status
-Maxcluster is the first managed-host profile and is supported from `orbit-agent` v0.17.0. Other providers are not yet supported — get in touch if you need one.
+Maxcluster and Hypernode are supported from `orbit-agent` v0.17.0. Other providers are not yet supported — get in touch if you need one.
 :::
 
 The standard [orbit-agent install](/docs/agent/install) and [systemd setup](/docs/agent/systemd) assume a Linux VPS where the deploy user can run `sudo systemctl …` and write to `/etc/`. That's the right model for self-managed hosting (DigitalOcean droplets, Hetzner Cloud, your own metal, AWS EC2).
@@ -22,9 +22,10 @@ Orbit handles this via a **host profile**: a flag on `orbit-agent init` (or auto
 |---|---|---|---|---|
 | `self-hosted` (default) | systemd | `sudo systemctl reload php-fpm` (via sudoers carve-out) | Edit `/etc/nginx/sites-available/...` directly | Stable since v0.3.0 |
 | [`maxcluster`](/docs/agent/managed-hosts/maxcluster) | Supervisor (per-user) | `cluster-control php:restart`, run by the agent | `htdocs` symlink to `current/pub` | Supported from v0.17.0 |
+| [`hypernode`](/docs/agent/managed-hosts/hypernode) | Supervisor | `hypernode-servicectl reload`, run by the agent | `hypernode-manage-vhosts --webroot` | Supported from v0.17.0 |
 | `cloudways`, `plesk`, `cpanel`, ... | — | — | — | Not yet — open an issue or get in touch if you need one |
 
-Auto-detection: if you don't pass `--host-profile`, `orbit-agent init` probes the environment. `command -v cluster-control` resolving → `maxcluster`. Future profiles will add their own probes. The flag is an escape hatch for cases where probing is wrong.
+Auto-detection: if you don't pass `--host-profile`, `orbit-agent init` probes the environment. `cluster-control` on the server → `maxcluster`; `hypernode-servicectl` → `hypernode`. The flag is an escape hatch for cases where probing is wrong.
 
 ## What changes on a managed-host profile
 
@@ -32,7 +33,7 @@ Concretely, when `--host-profile` is anything other than `self-hosted`:
 
 1. **No chown/setgid step.** The deploy path lives in a directory you already own (on Maxcluster, under `/var/www/share/<domain>/`), and PHP-FPM runs as your user, so ownership is already correct.
 2. **No systemd unit.** `orbit-agent init --supervisor` runs the agent under Supervisor instead. Restarting the agent is `supervisorctl restart orbit-agent` — no sudo.
-3. **No `/etc/sudoers.d/orbit-deploy` carve-out.** The agent restarts PHP-FPM itself through the provider's CLI, right after each release switch. On Maxcluster that is `cluster-control`, authenticated with a Personal Access Token kept in `~/orbit-agent.env`.
+3. **No `/etc/sudoers.d/orbit-deploy` carve-out.** The agent reloads PHP-FPM itself through the provider's CLI, right after each release switch. On Maxcluster that is `cluster-control`, authenticated with a Personal Access Token kept in `~/orbit-agent.env`. On Hypernode it is `hypernode-servicectl`, which needs no token.
 4. **The nginx vhost is not your file to edit.** `orbit-agent init` prints how to point the provider's document root at the live release; it doesn't try to write web server config.
 5. **`orbit-agent logs` reads a file** (`~/.local/state/orbit-agent/orbit-agent.log`) instead of `journalctl`, since there is no journal you can read on managed hosts.
 
@@ -50,9 +51,9 @@ On Maxcluster a good choice is `/var/www/share/<domain>/magento`, next to the do
 
 Three one-time steps per managed-host install:
 
-1. **Activate Supervisor on your account** if it isn't already. On Maxcluster this is a switch in the Managed Center — their [KB article](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center) walks through it.
-2. **Create an API token** the agent can use to restart PHP-FPM. On Maxcluster that's a Personal Access Token.
-3. **Point the document root at `<deploy-path>/current/pub`.** On Maxcluster you do this yourself by making the domain's `htdocs` a symlink.
+1. **Activate Supervisor on your account** if it isn't already. On Maxcluster this is a switch in the Managed Center — their [KB article](https://knowledge.maxcluster.de/installation-von-supervisor-im-managed-center) walks through it. On Hypernode it is one command.
+2. **Create an API token** the agent can use to restart PHP-FPM — Maxcluster only (a Personal Access Token). Hypernode needs none.
+3. **Point the document root at `<deploy-path>/current/pub`.** You do this yourself: on Maxcluster by making the domain's `htdocs` a symlink, on Hypernode with `hypernode-manage-vhosts`.
 
 These are set once at onboarding. Every later deploy runs without touching the provider's panel.
 

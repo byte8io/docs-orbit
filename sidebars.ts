@@ -30,6 +30,7 @@ const sidebars: SidebarsConfig = {
           items: [
             'agent/managed-hosts/overview',
             'agent/managed-hosts/maxcluster',
+            'agent/managed-hosts/hypernode',
           ],
         },
       ],

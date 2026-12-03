@@ -112,8 +112,9 @@ orbit-agent init --name staging \
 | `--name` | no | Instance name for running multiple environments on one host (e.g. `staging`). Namespaces the config file + systemd unit. Omit for the default single-agent install. See [Multiple environments](./multiple-environments.md). |
 | `--systemd` | no | Install + enable the systemd unit and start the agent as part of `init`. Without it, `init` only writes config and you start the agent separately. |
 | `--supervisor` | no | Run the agent under Supervisor instead of systemd — for [managed hosts](./managed-hosts/overview.md) without sudo. Writes a program file to your Supervisor `conf.d` directory and loads it. Cannot be combined with `--systemd`. |
-| `--host-profile` | no | `self-hosted` (default) or `maxcluster`. Detected automatically; pass it only to override. See [Managed hosts](./managed-hosts/overview.md). |
+| `--host-profile` | no | `self-hosted` (default), `maxcluster` or `hypernode`. Detected automatically; pass it only to override. See [Managed hosts](./managed-hosts/overview.md). |
 | `--pa-token`, `--maxcluster-cluster`, `--maxcluster-server` | Maxcluster only | Let the agent restart PHP-FPM through `cluster-control` after each deploy. See [Maxcluster](./managed-hosts/maxcluster.md). |
+| `--hypernode-fpm-service` | Hypernode only, rarely | Pin the PHP-FPM service the agent reloads (e.g. `php8.3-fpm`). Normally detected on every deploy. See [Hypernode](./managed-hosts/hypernode.md). |
 | `--magento-source` | migration only | Path to the existing Magento install. `init` copies its codebase + extracts shared state. |
 | `--force` | no | Destructive re-init — rebuilds initial release even if the tree exists. |
 | `--skip-perms` | no | Don't run the chgrp/chmod pass. Use only when you've already set up permissions and want `init` to leave the tree untouched. |

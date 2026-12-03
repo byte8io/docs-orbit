@@ -38,7 +38,7 @@ Or let the agent restart itself (v0.17.0+):
 orbit-agent self-upgrade --restart
 ```
 
-`--restart` uses whichever service manager runs the agent: `sudo systemctl restart` under systemd, `supervisorctl restart` under Supervisor — the latter needs no sudo, which is what you want on [managed hosts](./managed-hosts/overview.md) such as Maxcluster.
+`--restart` uses whichever service manager runs the agent: `sudo systemctl restart` under systemd, `supervisorctl restart` under Supervisor — the latter needs no sudo, which is what you want on [managed hosts](./managed-hosts/overview.md) such as Maxcluster and Hypernode.
 
 On a host running [multiple environments](./multiple-environments.md), the binary is shared across instances, so upgrade once and restart each named unit: `orbit-agent self-upgrade --name staging` prints the right restart hint (`sudo systemctl restart orbit-agent@staging`).
 

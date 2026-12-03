@@ -9,7 +9,7 @@ description: Production-grade agent setup. Auto-restart on crash, starts on boot
 For production hosts, run the agent as a systemd service so it survives reboots, auto-restarts on crash, and integrates with `journalctl`. Foreground mode (just `orbit-agent` in a shell) is fine for first-deploy validation but stops the moment the SSH session closes.
 
 :::note No sudo on your host?
-On managed hosting such as Maxcluster you can't install a systemd unit. Use `orbit-agent init --supervisor` instead — see [Managed hosts](./managed-hosts/overview.md).
+On managed hosting such as Maxcluster or Hypernode you can't install a systemd unit. Use `orbit-agent init --supervisor` instead — see [Managed hosts](./managed-hosts/overview.md).
 :::
 
 ## Quickstart: install + enable the unit

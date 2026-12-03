@@ -9,7 +9,7 @@ description: Server prerequisites, SSH deploy key, filesystem permissions, deplo
 What you need on the Magento host before running `orbit-agent init`. Most of this is one-time setup per server.
 
 :::note On managed hosting without sudo?
-This page assumes a server where you have root or sudo. On Maxcluster, follow [Managed hosts → Maxcluster](/docs/agent/managed-hosts/maxcluster) instead — the deploy user, permissions and service steps below don't apply there.
+This page assumes a server where you have root or sudo. On Maxcluster or Hypernode, follow [Managed hosts](/docs/agent/managed-hosts/overview) instead — the deploy user, permissions and service steps below don't apply there.
 :::
 
 ## System prerequisites
