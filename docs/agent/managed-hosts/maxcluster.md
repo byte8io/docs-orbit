@@ -137,6 +137,13 @@ You can check yourself with `cluster-control list`.
 
 The Maxcluster flags are optional. If you leave out the token, cluster id and server id, the agent does not restart PHP-FPM, and `init` tells you so. You then need to clear OPcache yourself in the environment's **post-deploy hook**.
 
+## Traffic hold on Maxcluster
+
+[Traffic hold](/docs/zero-downtime/traffic-hold) parks checkout requests while database migrations run. It needs a short snippet inside your domain's nginx `server` block, and on Maxcluster you can't edit that file yourself.
+
+- **Without the snippet, deploys work normally.** A deploy that needs database migrations uses Magento's maintenance mode for that window, as it does on any server before traffic hold is set up. Deploys with no migrations don't use a window at all.
+- **To use traffic hold**, ask Maxcluster support whether they can add the snippet from your environment's **Traffic Hold** card to the vhost. Leave the feature switched off in the dashboard until they confirm.
+
 ## Day-to-day commands
 
 No sudo is needed for any of these.
