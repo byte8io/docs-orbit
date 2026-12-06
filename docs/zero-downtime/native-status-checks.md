@@ -18,7 +18,7 @@ The native check mirrors Magento 2.4's own `setup:db:status` validators one by o
 |---|---|
 | Module versions | `setup_version` in each enabled module's `etc/module.xml` vs the `setup_module` table |
 | Schema and data patches | `Setup/Patch/Schema` and `Setup/Patch/Data` classes of enabled modules vs `patch_list`, honouring the legacy `PatchVersionInterface` skip rule |
-| Declarative schema | the merged `db_schema.xml` of enabled modules vs `information_schema` for every declared table: missing tables, columns, indexes and constraints; column type, nullability, unsigned, identity, length, precision and scale; whitelisted elements Magento would drop |
+| Declarative schema | the merged `db_schema.xml` of enabled modules (plus the primary `app/etc/db_schema.xml`) vs `information_schema` for every declared table: missing tables, columns, indexes and constraints; column type, nullability, unsigned, identity, length, precision and scale; whitelisted elements Magento would drop |
 | Themes | every registered theme vs the `theme` table, in both directions |
 | Config import | the same per-section hash Magento stores in the `flag` table, computed by a short PHP script with no Magento bootstrap |
 
@@ -28,7 +28,22 @@ Enabled modules come from `app/etc/config.php`. Components are discovered the wa
 
 Anything the native check cannot read, such as a `registration.php` with dynamic code, an unknown column type or a database it cannot reach, makes the answer *unknown*. An unknown answer never guesses: Orbit falls back to Magento's own commands for that deploy and says so in the log.
 
-A small set of column properties is deliberately not compared yet: defaults, charset and collation, index column lists, table engine and table comments. A release that changes only those is reported as up to date by the native check while Magento would report pending. The shadow comparison below exists to measure how often that happens.
+### How indexes and keys are matched
+
+A `referenceId` in `db_schema.xml` is only a label inside the XML. Magento builds the real name in the database from the table and columns, shortens long names to a hash such as `FK_D54B4ECD…`, and always calls a primary key `PRIMARY`. So Orbit does not look for the `referenceId` in the database. It matches by what the key links (agent versions after 0.17.2):
+
+- **Index**: the same columns in the same order, and the same kind (plain or fulltext).
+- **Unique key**: a unique index over the same columns.
+- **Primary key**: the table's primary key covers the same columns.
+- **Foreign key**: the same column, pointing at the same table and column.
+
+An index or foreign key that is in the database and in a module's `db_schema_whitelist.json`, but matches no declaration, is reported as "to drop", because Magento would drop it.
+
+:::caution Agent 0.17.2 and older
+Those versions compared names. On a stock Magento they reported dozens of constraints as missing while `setup:db:status` said the database was up to date (`agree=NO` in the shadow line). Upgrade the agent before you switch native status checks on.
+:::
+
+A small set of properties is deliberately not compared yet: column defaults, charset and collation, table engine and table comments. A release that changes only those is reported as up to date by the native check while Magento would report pending. The shadow comparison below exists to measure how often that happens.
 
 ## Shadow first, then switch
 
