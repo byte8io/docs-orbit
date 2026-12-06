@@ -31,6 +31,15 @@ The **Traffic Hold** card on your environment page renders the snippet with your
 
 Then `nginx -t && systemctl reload nginx`.
 
+:::warning Pasted the snippet before 6 December 2026? Paste it again
+The earlier snippet has two faults. Copy the current one from the **Traffic Hold** card, replace the old block, and reload nginx.
+
+- **Checkout could end in `502 Bad Gateway` when the hold was released.** Magento's checkout response carries about 5 KB of headers, mostly `Content-Security-Policy`. nginx's default buffer for proxied responses is 4 KB, so it rejected the replayed response. The nginx error log shows `upstream sent too big header`. The current snippet sets `proxy_buffer_size`.
+- **The `503 + Retry-After` fallback never answered.** With the buffer not running, visitors got a bare 502. The current snippet adds `recursive_error_pages on`, which nginx needs before it will use the fallback.
+
+In the first case the replayed request did reach Magento; only its response was lost on the way back to the browser.
+:::
+
 The flag-file test costs effectively nothing per request (OS page cache), and no flag exists outside deploy windows. **Varnish-fronted stack?** Put the snippet on the backend nginx — the one Varnish talks to — so cached pages keep serving during holds (see [Varnish grace](#varnish-grace) below).
 
 ### 2. Install the watchdog
@@ -83,6 +92,14 @@ The buffer exposes `/__orbit/health`: `200` normally, `503` for exactly the hold
 | Agent killed mid-hold | Watchdog clears the flag within a minute; traffic resumes to PHP-FPM |
 | Migration overruns the budget | Parked requests degrade to the waiting page — no upstream timeout, no 504 |
 | Deploy fails mid-window | Auto-rollback removes the flags unconditionally and releases parked requests |
+
+## Troubleshooting
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| `502 Bad Gateway` right after the hold ends, and `upstream sent too big header` in the nginx error log | The pasted snippet has no `proxy_buffer_size` | Paste the current snippet from the Traffic Hold card and reload nginx |
+| `502 Bad Gateway` for the whole migration window | The buffer isn't running and the snippet has no `recursive_error_pages on` | Paste the current snippet; check the toggle is on and the agent is running |
+| `504 Gateway Time-out` on a parked request | `proxy_read_timeout` in the snippet is not above the hold budget | Paste the snippet again after changing the budget. The card sets the timeout to budget + 20s |
 
 ## Notes
 
