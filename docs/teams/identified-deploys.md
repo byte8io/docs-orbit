@@ -14,12 +14,14 @@ Identified deploys fix that by sending the engineer's own [personal access token
 
 ```bash
 orbit-agent login
-# Personal access token (pat_…): ********
+# Personal access token (pat_…, input hidden):
 # Signed in as jane@agency.example
 #   environment:  prod
 #   your role:    admin
 #   saved to:     /home/jane/.config/orbit/credentials (mode 600)
 ```
+
+Nothing appears as you type or paste the token; press Enter when done. (Agents up to v0.17.0 show it on screen.)
 
 The token is stored under your own Unix account, so each engineer who has their own login on the host does this once. `orbit-agent logout` removes it.
 
