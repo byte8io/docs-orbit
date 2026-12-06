@@ -11,7 +11,8 @@ The scariest unknown in a Magento deploy is a one-liner: **how long will `setup:
 Orbit answers the question **before the window opens**. When a deploy needs `setup:upgrade` (v0.10.0+), the agent analyses the pending migration and writes into the deploy log:
 
 ```
-Migration analysis: 2 instant, 1 online, 1 blocking; 0 data patch(es); predicted hold ~24s (confidence: high)
+Migration analysis: 1 blocking, 1 instant, 1 online; 0 data patch(es); predicted hold ~76s (confidence: high)
+  forecast basis: ~12s fixed (measured on this host over the last 5 migration deploy(s)) + ~63.1s table changes
   schema: sales_order_item.weight AddColumn → Instant (~0.1s, 2100000 rows)
   schema: sales_order_item.label ModifyColumn → Copy (~42.0s, 2100000 rows)
   schema: acme_widget ACME_WIDGET_SKU AddIndex → Inplace (~21.0s, 2100000 rows)
@@ -36,21 +37,44 @@ Magento's **declarative schema** makes this statically answerable. Every module 
 | **Added column** | INSTANT | ~0s — regardless of table size |
 | Dropped index / constraint | metadata | ~0s |
 | Added index | INPLACE (online) | grows with rows; non-blocking but IO-visible |
-| Dropped column | INPLACE (rebuild) | grows with rows |
+| Dropped column | INSTANT on MariaDB 10.4+ and MySQL 8.0.29+; INPLACE (rebuild) on older servers | ~0s when instant, otherwise grows with rows |
 | **Changed column type/length** | COPY | the slow, blocking class — grows with rows |
-| Added FK / unique constraint | INPLACE | grows with rows |
+| Added unique or primary key | INPLACE | grows with rows |
+| Added foreign key | metadata when the column is already indexed; otherwise an index build | ~0s, or grows with rows |
+
+Two notes on that table (agent versions after 0.17.2):
+
+- **Dropped columns.** The agent asks the database for its version. It only assumes an instant drop when the column is not part of any index and the table has no fulltext index. In every other case it keeps the slower rebuild estimate.
+- **Foreign keys.** Magento applies declarative schema with foreign-key checks switched off, so the database does not re-check existing rows against a new foreign key. The only row-sized work is the index the database creates when the column has none.
 
 5. **Size** the row-dependent classes with your actual table sizes: the agent reads DB credentials from the release's own `app/etc/env.php` and queries `information_schema.tables` for approximate row counts of just the changed tables. (The password travels via `MYSQL_PWD`, never the process list; the lookup is read-only and best-effort — if it fails, conservative per-class defaults keep the estimate usable.)
 
-The headline number is the sum plus a fixed ~3s for Magento's own bootstrap of the two upgrade commands.
+## The fixed cost of a window
+
+Even with nothing to migrate, a window has a cost: Magento boots twice (`setup:db-schema:upgrade`, then `setup:db-data:upgrade`) and compares its whole declared schema with the database each time. That takes a few seconds on a fast host and half a minute on a slow one, and it is the same for every release.
+
+So the predicted hold is **fixed cost + table changes**, and the agent measures the fixed cost on your host instead of assuming it (agent versions after 0.17.2):
+
+- **After each deploy with a migration**, the agent saves how long the two upgrade commands and the window took to `shared/orbit/forecast-history.json`. It keeps the last ten deploys.
+- **The next forecast** uses the middle value of the last five. Deploys where a step did real work are left out, so one heavy release doesn't inflate the figure.
+- **On the first deploy**, before any history exists, the agent estimates each step from the `setup:db:status` check it has just run in the same deploy. That check does the same boot and the same schema comparison.
+
+The second log line says which of these the number came from:
+
+```
+forecast basis: ~12s fixed (measured on this host over the last 5 migration deploy(s)) + ~63.1s table changes
+forecast basis: ~34s fixed (estimated from this deploy's database status check; no earlier migration deploy measured on this host yet) + ~0.2s table changes
+```
+
+Agent versions up to 0.17.2 used a fixed 3 seconds here, which was too low on slower hosts.
 
 ## Confidence levels
 
 | Confidence | Meaning |
 |---|---|
-| `high` | No data patches; every row-dependent change was sized with a real row count. |
-| `medium` | No data patches, but some row counts were unavailable — class defaults used. |
-| `low` | The release ships **changed or new data patches** (`Setup/Patch/Data/*.php`). Patches are arbitrary PHP — a patch that backfills 5M rows can dwarf every DDL estimate. Changed patches are listed by name so you can review them. |
+| `high` | No data patches; every row-dependent change was sized with a real row count; and the fixed cost was measured on this host in at least three earlier deploys. |
+| `medium` | No data patches, but some row counts were unavailable (class defaults used), or the fixed cost has been measured fewer than three times. |
+| `low` | The release ships **changed or new data patches** (`Setup/Patch/Data/*.php`). Patches are arbitrary PHP — a patch that backfills 5M rows can dwarf every DDL estimate. Changed patches are listed by name so you can review them. Also `low`: the fixed cost has never been measured on this host, so it is an estimate. |
 
 Treat a `low`-confidence forecast as "at least this long."
 
@@ -66,6 +90,8 @@ Treat a `low`-confidence forecast as "at least this long."
 - The old release's schema files are a proxy for the live DB. If someone changed the DB out-of-band (manual `ALTER`, third-party installer), the diff won't see it — but then `setup:upgrade` behaviour was already unpredictable.
 - `information_schema.table_rows` is an InnoDB estimate (can be ±10–20%). Good enough for "10s vs 4 minutes"; don't read it as a benchmark.
 - Throughput constants are deliberately conservative for mid-range hosting. Your NVMe box will usually beat the estimate.
+- The fixed cost is learned per host, so the first one to three forecasts on a new host (or after deleting `shared/orbit/forecast-history.json`) are less reliable than later ones. The confidence level says so.
+- With the [safe-schema split](./safe-schema-split) switched on, the schema step runs before the window, but the prediction still counts it. Read the prediction as an upper bound there.
 - Data patches are listed, not costed. There is no static analysis that can predict arbitrary PHP; anyone claiming otherwise is guessing too.
 
 ## From forecast to fewer windows
