@@ -23,6 +23,23 @@ orbit-agent login
 
 The token is stored under your own Unix account, so each engineer who has their own login on the host does this once. `orbit-agent logout` removes it.
 
+### Servers with a named agent
+
+If the agent was set up with a name (`orbit-agent init --name production`), its settings live in `~/orbit-agent.production.env`, not `~/orbit-agent.env`.
+
+- **One agent on the server:** leave `--name` out. `login`, `deploy` and `cutover` use the only agent there is and say so.
+- **Several agents on the server:** say which environment you mean:
+
+  ```bash
+  orbit-agent --name production login
+  ```
+
+  You still sign in only once. The saved token is sent for every environment on the server; `--name` only decides which environment `login` checks your access against.
+
+:::note Agents up to v0.17.0
+Older agents don't pick the agent for you. A bare `orbit-agent login` on a server with a named agent fails with `Missing environment variable: ORBIT_SERVER_URL`. Pass `--name <instance>`, or upgrade with `orbit-agent self-upgrade`. `orbit-agent ls` lists the names.
+:::
+
 ## Shared deploy accounts and CI
 
 When everyone uses the same Unix account, or the command runs in CI, set the token per session instead of writing it to disk:
