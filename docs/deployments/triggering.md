@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: Triggering deploys
-description: Three ways to trigger a deploy — dashboard click, agent CLI, GraphQL API. Plus the --watch flag for streaming logs locally.
+description: Three ways to trigger a deploy — dashboard click, agent CLI, GraphQL API. Plus the live task list in your terminal and the --watch flag for CI.
 ---
 
 # Triggering deploys
@@ -34,15 +34,24 @@ ssh prod 'orbit-agent deploy --version "hotfix-2026-05-16"'       # custom versi
 
 The agent talks to the same control plane endpoint the dashboard uses. The deploy still shows up in the dashboard's deployment history.
 
-### `--watch` — stream logs locally
+### Watching the deploy from your terminal
+
+What `orbit-agent deploy` does after it queues the deploy depends on how you run it:
+
+| How you run it | What you get |
+|---|---|
+| In an interactive terminal | A live task list: each phase with its duration and the reason for any skipped step, then a pass or fail summary. |
+| With `--stream` | The same task list, even when the output is not a terminal. |
+| With `--watch` | Status changes only, no task list. Made for CI scripts. |
+| Piped or over plain `ssh host '…'`, with neither flag | Returns as soon as the deploy is queued. |
 
 ```bash
-ssh prod 'orbit-agent deploy --type full --watch'
+ssh -t prod 'orbit-agent deploy --type full'        # -t gives ssh a terminal, so you see the task list
+ssh prod 'orbit-agent deploy --type full --stream'  # task list without a terminal
+ssh prod 'orbit-agent deploy --type full --watch'   # CI: wait for the result
 ```
 
-`--watch` blocks until the deploy completes (or fails), streaming the live log to your terminal. Exit code reflects deployment status — 0 on success, non-zero on failure. Useful from CI scripts that want to fail the build when the deploy fails.
-
-Without `--watch`, `orbit-agent deploy` returns immediately after queueing — fire-and-forget mode.
+The task list and `--watch` both block until the deploy completes or fails, and the exit code is 0 on success and non-zero on failure. Use either one in a script that should fail when the deploy fails.
 
 ## 3. GraphQL API
 

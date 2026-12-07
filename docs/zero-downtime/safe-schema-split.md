@@ -52,7 +52,7 @@ The classifier runs on every deploy regardless. The deploy log always says what 
 Safe-schema split (shadow — switch off for this environment): 3 additive schema change(s) run with the store open; no data patches — no window needed
 ```
 
-Turn it on for an environment once that line has matched what you expected on a few releases. A [forecast dry run](/docs/deployments/deploy-types#triggering-with-a-specific-type) prints the same verdict without deploying.
+Turn it on for an environment once that line has matched what you expected on a few releases. A [forecast dry run](./migration-intelligence#check-a-release-before-you-deploy-it) prints the same verdict without deploying.
 
 ## Classifier misses
 

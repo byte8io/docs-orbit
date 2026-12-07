@@ -42,7 +42,7 @@ Magento's **declarative schema** makes this statically answerable. Every module 
 | Added unique or primary key | INPLACE | grows with rows |
 | Added foreign key | metadata when the column is already indexed; otherwise an index build | ~0s, or grows with rows |
 
-Two notes on that table (agent versions after 0.17.2):
+Two notes on that table (agent 0.17.3 and later):
 
 - **Dropped columns.** The agent asks the database for its version. It only assumes an instant drop when the column is not part of any index and the table has no fulltext index. In every other case it keeps the slower rebuild estimate.
 - **Foreign keys.** Magento applies declarative schema with foreign-key checks switched off, so the database does not re-check existing rows against a new foreign key. The only row-sized work is the index the database creates when the column has none.
@@ -53,7 +53,7 @@ Two notes on that table (agent versions after 0.17.2):
 
 Even with nothing to migrate, a window has a cost: Magento boots twice (`setup:db-schema:upgrade`, then `setup:db-data:upgrade`) and compares its whole declared schema with the database each time. That takes a few seconds on a fast host and half a minute on a slow one, and it is the same for every release.
 
-So the predicted hold is **fixed cost + table changes**, and the agent measures the fixed cost on your host instead of assuming it (agent versions after 0.17.2):
+So the predicted hold is **fixed cost + table changes**, and the agent measures the fixed cost on your host instead of assuming it (agent 0.17.3 and later):
 
 - **After each deploy with a migration**, the agent saves how long the two upgrade commands and the window took to `shared/orbit/forecast-history.json`. It keeps the last ten deploys.
 - **The next forecast** uses the middle value of the last five. Deploys where a step did real work are left out, so one heavy release doesn't inflate the figure.
@@ -84,6 +84,19 @@ Treat a `low`-confidence forecast as "at least this long."
 - **Prediction exceeds the budget** → the deploy log warns you *before* the migration runs. Parked visitors will degrade gracefully to the waiting page — nothing breaks — but for a genuinely long migration, schedule a quiet window, or restructure the change:
   - A `COPY`-class type change on a huge table is the usual culprit. Consider the [forward-compatible two-deploy pattern](./maintenance-window.md#forward-compatible-migrations): add the new column (INSTANT), dual-write, migrate data gradually, drop the old column later.
   - Index additions are online in MySQL 8 — the site keeps serving during them; the estimate reflects IO time, not downtime.
+
+## Check a release before you deploy it
+
+`orbit-agent cutover --release <name> --forecast-only` runs the same analysis against a release that is already built on the host, prints the verdict, and stops. It never opens a window and never touches `current`.
+
+```bash
+orbit-agent cutover --release 20261207_101500 --forecast-only
+orbit-agent cutover --release 20261207_101500 --forecast-only --max-hold-secs 60   # CI gate
+```
+
+`--max-hold-secs` exits non-zero when the prediction is above the limit, so a pipeline can hold a release back for a quiet window.
+
+The prediction is the whole window, fixed cost included. Set the limit above your host's fixed cost, which the `forecast basis` line shows. Agent 0.17.2 and older counted the fixed cost as 3 seconds, so a limit chosen on those versions is probably too low now.
 
 ## Limitations (honest edition)
 

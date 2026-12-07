@@ -6,7 +6,7 @@ description: Orbit decides whether setup:upgrade and app:config:import have work
 
 # Native status checks
 
-Before a deploy knows whether it needs a maintenance window, it has to ask two questions: does `setup:upgrade` have work, and does `app:config:import` have work. Magento answers them with `bin/magento setup:db:status` and `bin/magento app:config:status`, and each answer costs a full Magento bootstrap, typically one to eight seconds depending on the host.
+Before a deploy knows whether it needs a maintenance window, it has to ask two questions: does `setup:upgrade` have work, and does `app:config:import` have work. Magento answers them with `bin/magento setup:db:status` and `bin/magento app:config:status`, and each answer costs a full Magento bootstrap, from about a second on a fast host to more than fifteen on a slow one.
 
 Native status checks answer the same questions from files the release already carries and four small tables, in well under a second and without PHP's Magento stack.
 
@@ -30,7 +30,7 @@ Anything the native check cannot read, such as a `registration.php` with dynamic
 
 ### How indexes and keys are matched
 
-A `referenceId` in `db_schema.xml` is only a label inside the XML. Magento builds the real name in the database from the table and columns, shortens long names to a hash such as `FK_D54B4ECD…`, and always calls a primary key `PRIMARY`. So Orbit does not look for the `referenceId` in the database. It matches by what the key links (agent versions after 0.17.2):
+A `referenceId` in `db_schema.xml` is only a label inside the XML. Magento builds the real name in the database from the table and columns, shortens long names to a hash such as `FK_D54B4ECD…`, and always calls a primary key `PRIMARY`. So Orbit does not look for the `referenceId` in the database. It matches by what the key links (agent 0.17.3 and later):
 
 - **Index**: the same columns in the same order, and the same kind (plain or fulltext).
 - **Unique key**: a unique index over the same columns.

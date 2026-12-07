@@ -67,7 +67,7 @@ CLI:
 orbit-agent deploy --type code              # branch=main, fast
 orbit-agent deploy --type full              # full pipeline
 orbit-agent deploy --type full --git-ref v3.0.1  # specific tag
-orbit-agent deploy --type full --watch      # stream logs locally
+orbit-agent deploy --type full --watch      # CI: wait for the result
 ```
 
 GraphQL (CI):

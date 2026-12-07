@@ -67,7 +67,7 @@ Parking caps: 2 MB request body, 512 concurrent parked requests — beyond eithe
 
 ## Migration forecast
 
-When a deploy actually needs `setup:upgrade`, [Migration Intelligence](./migration-intelligence.md) diffs the declarative schema between the live release and the new one **before the window opens**, classifies each change against MySQL 8's online-DDL behaviour, and sizes it with your real table row counts:
+When a deploy actually needs `setup:upgrade`, [Migration Intelligence](./migration-intelligence.md) diffs the declarative schema between the live release and the new one **before the window opens**, classifies each change against MySQL 8's online-DDL behaviour, sizes it with your real table row counts, and adds the fixed cost of a window as measured on your host:
 
 ```
 Migration analysis: 2 instant, 1 online, 1 blocking; 0 data patch(es); predicted hold ~24s (confidence: high)
