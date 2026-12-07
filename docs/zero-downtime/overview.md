@@ -118,6 +118,6 @@ This is why `cache:flush` runs **after** the swap, and why the old release's `ve
 
 - **Forward-compatible schema migrations** — see [maintenance window](/docs/zero-downtime/maintenance-window#forward-compatible-migrations) for the pattern
 - **Avoid huge `setup:upgrade` migrations** in production — split them across deploys
-- **Set `keep_releases` ≥ 5** so rollbacks always work
+- **Set `keep_releases` ≥ 5** so rollbacks always work, and do not leave it at 0: that switches pruning off, and every deploy then adds a full release directory until the disk runs out of inodes
 - **Tune the health check to fail fast** (under 1s) so rollback fires before customers notice
 - **Whitelist your office IP** during always-on maintenance for live-validation before flipping public traffic

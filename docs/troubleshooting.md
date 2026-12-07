@@ -26,6 +26,14 @@ The first place to look: the per-deployment log in the dashboard. Every shell co
 | `Permission denied (publickey)` | Wrong key, or key not loaded | `ssh -T git@github.com` to confirm the right key is being used. Check `~/.ssh/config` doesn't override. |
 | Clone takes forever | Large repo + slow network | Consider shallow clone (PROGRESS: `--depth=50` is on the roadmap as an env option). |
 
+## Disk space
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `No room for a new release on /: … inodes free (100% used)` | The disk has run out of inodes or space. A release directory holds a whole Magento tree (about 150,000 files with `vendor/`), and with **Releases to Keep** at 0 the agent never removes old ones. A disk can be out of inodes while `df -h` still shows free space; `df -i` shows it. | Delete old directories under `releases/` (not the one `current` points to), set **Releases to Keep** (5 is the default), and deploy again. The agent checks this before it creates anything, so the live release is untouched (agent versions after 0.17.6). |
+| `tar: Cannot mkdir: No such file or directory` or `No space left on device` during **update code** | The same, on agent 0.17.6 and older: they found out while unpacking the release, after several minutes. | As above. |
+| `⚠ Disk is filling up on /: …` in the deploy log | More than 85% of the space or the inodes are in use. This deploy fits; later ones may not. | Lower **Releases to Keep** or free space before it becomes the row above. |
+
 ## Composer
 
 | Symptom | Cause | Fix |
