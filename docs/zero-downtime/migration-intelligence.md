@@ -11,11 +11,11 @@ The scariest unknown in a Magento deploy is a one-liner: **how long will `setup:
 Orbit answers the question **before the window opens**. When a deploy needs `setup:upgrade` (v0.10.0+), the agent analyses the pending migration and writes into the deploy log:
 
 ```
-Migration analysis: 1 blocking, 1 instant, 1 online; 0 data patch(es); predicted hold ~76s (confidence: high)
-  forecast basis: ~12s fixed (measured on this host over the last 5 migration deploy(s)) + ~63.1s table changes
+Migration analysis: 1 blocking, 1 instant, 1 online; 0 data patch(es); predicted hold ~79s (confidence: medium)
+  forecast basis: ~12s fixed (measured on this host over the last 5 migration deploy(s)) + ~66.1s table changes (general rate; not measured on this host yet)
   schema: sales_order_item.weight AddColumn → Instant (~0.1s, 2100000 rows)
-  schema: sales_order_item.label ModifyColumn → Copy (~42.0s, 2100000 rows)
-  schema: acme_widget ACME_WIDGET_SKU AddIndex → Inplace (~21.0s, 2100000 rows)
+  schema: sales_order_item.label ModifyColumn → Copy (~55.5s, 2100000 rows, 900 MB)
+  schema: acme_widget ACME_WIDGET_SKU AddIndex → Inplace (~10.5s, 2100000 rows)
 ```
 
 The full classified change table also lands on the deployment record in the dashboard, and the prediction drives the [traffic hold](./traffic-hold.md) waiting page's countdown.
@@ -37,8 +37,8 @@ Magento's **declarative schema** makes this statically answerable. Every module 
 | **Added column** | INSTANT | ~0s — regardless of table size |
 | Dropped index / constraint | metadata | ~0s |
 | Added index | INPLACE (online) | grows with rows; non-blocking but IO-visible |
-| Dropped column | INSTANT on MariaDB 10.4+ and MySQL 8.0.29+; INPLACE (rebuild) on older servers | ~0s when instant, otherwise grows with rows |
-| **Changed column type/length** | COPY | the slow, blocking class — grows with rows |
+| Dropped column | INSTANT on MariaDB 10.4+ and MySQL 8.0.29+; INPLACE (rebuild) on older servers | ~0s when instant, otherwise grows with rows and data size |
+| **Changed column type/length** | COPY | the slow, blocking class — grows with rows and data size |
 | Added unique or primary key | INPLACE | grows with rows |
 | Added foreign key | metadata when the column is already indexed; otherwise an index build | ~0s, or grows with rows |
 
@@ -47,7 +47,12 @@ Two notes on that table (agent 0.17.3 and later):
 - **Dropped columns.** The agent asks the database for its version. It only assumes an instant drop when the column is not part of any index and the table has no fulltext index. In every other case it keeps the slower rebuild estimate.
 - **Foreign keys.** Magento applies declarative schema with foreign-key checks switched off, so the database does not re-check existing rows against a new foreign key. The only row-sized work is the index the database creates when the column has none.
 
-5. **Size** the row-dependent classes with your actual table sizes: the agent reads DB credentials from the release's own `app/etc/env.php` and queries `information_schema.tables` for approximate row counts of just the changed tables. (The password travels via `MYSQL_PWD`, never the process list; the lookup is read-only and best-effort — if it fails, conservative per-class defaults keep the estimate usable.)
+5. **Size** the row-dependent classes with your actual table sizes: the agent reads DB credentials from the release's own `app/etc/env.php` and queries `information_schema.tables` for the approximate row count and data size of just the changed tables. (The password travels via `MYSQL_PWD`, never the process list; the lookup is read-only and best-effort — if it fails, conservative per-class defaults keep the estimate usable.)
+
+How the size turns into seconds (agent versions after 0.17.3):
+
+- **An index build grows with the row count.** The width of the rows makes no measurable difference.
+- **A table copy or rebuild grows with rows and with data size.** On our test server the same 2 million rows took 10 seconds to copy at 249 MB and 29 seconds at 984 MB. Agent versions up to 0.17.3 counted rows only, so they over-predicted narrow tables and could under-predict wide ones such as `sales_order`.
 
 ## The fixed cost of a window
 
@@ -68,12 +73,29 @@ forecast basis: ~34s fixed (estimated from this deploy's database status check; 
 
 Agent versions up to 0.17.2 used a fixed 3 seconds here, which was too low on slower hosts.
 
+## Your host's own speed for table changes
+
+How fast a server copies a table or builds an index also depends on the server. The agent starts from general rates that are on the slow side, then corrects them with what your host measures (agent versions after 0.17.3):
+
+- **When a deploy's schema step is mostly one kind of table work** (a copy or rebuild, or an index build), the agent compares how long that work took with what it had estimated, and saves the ratio in `shared/orbit/forecast-history.json`.
+- **The next forecast** multiplies its estimate for that kind of work by the middle value of the last five ratios.
+- **Small or mixed changes teach nothing.** A change estimated under 5 seconds, or measured under 2, is within the normal run-to-run variation of the schema step, so it is not used.
+
+The end of the second log line says which rate was used:
+
+```
++ ~66.1s table changes (general rate; not measured on this host yet)
++ ~31.4s table changes (at the rate measured on this host)
+```
+
+Nothing is appended when the release has no row-sized change.
+
 ## Confidence levels
 
 | Confidence | Meaning |
 |---|---|
-| `high` | No data patches; every row-dependent change was sized with a real row count; the fixed cost was measured on this host in at least three earlier deploys; and the table changes add up to less than 5 seconds. |
-| `medium` | No data patches, but some row counts were unavailable (class defaults used), or the fixed cost has been measured fewer than three times, or the table changes are estimated at 5 seconds or more. The table-change rates are general figures, not measured on your host, so a forecast that leans on them is never `high` (agent versions after 0.17.3). |
+| `high` | No data patches; every row-dependent change was sized with a real row count; the fixed cost was measured on this host in at least three earlier deploys; and the table changes are either small (under 5 seconds in total) or costed at a rate this host has measured at least twice. |
+| `medium` | No data patches, but some row counts were unavailable (class defaults used), or the fixed cost has been measured fewer than three times, or 5 seconds or more of table changes are costed at a rate this host has not measured twice yet. |
 | `low` | The release ships **changed or new data patches** (`Setup/Patch/Data/*.php`). Patches are arbitrary PHP — a patch that backfills 5M rows can dwarf every DDL estimate. Changed patches are listed by name so you can review them. Also `low`: the fixed cost has never been measured on this host, so it is an estimate. |
 
 Treat a `low`-confidence forecast as "at least this long."
@@ -102,7 +124,9 @@ The prediction is the whole window, fixed cost included. Set the limit above you
 
 - The old release's schema files are a proxy for the live DB. If someone changed the DB out-of-band (manual `ALTER`, third-party installer), the diff won't see it — but then `setup:upgrade` behaviour was already unpredictable.
 - `information_schema.table_rows` is an InnoDB estimate (can be ±10–20%). Good enough for "10s vs 4 minutes"; don't read it as a benchmark.
-- Throughput constants are deliberately conservative for mid-range hosting. Your NVMe box will usually beat the estimate. On our own test server a 2-million-row table copy forecast at 40 seconds took about 10, and an index build forecast at 20 seconds took about 6.
+- The general rates are deliberately on the slow side: about half the speed of our own modest test server. Until your host has measured its own rate, expect table changes to finish sooner than predicted.
+- The rates were measured on tables that fit in the database's memory. A table much larger than the InnoDB buffer pool will copy more slowly than the general rate assumes; the host's own measured rate corrects that only after such a change has run once.
+- Every changed column on a table is counted as its own copy, while Magento normally applies all changes to one table in a single statement. A release that changes several columns of one large table is therefore over-predicted.
 - The fixed cost is learned per host, so the first one to three forecasts on a new host (or after deleting `shared/orbit/forecast-history.json`) are less reliable than later ones. The confidence level says so.
 - With the [safe-schema split](./safe-schema-split) switched on, the schema step runs before the window, but the prediction still counts it. Read the prediction as an upper bound there.
 - Data patches are listed, not costed. There is no static analysis that can predict arbitrary PHP; anyone claiming otherwise is guessing too.
