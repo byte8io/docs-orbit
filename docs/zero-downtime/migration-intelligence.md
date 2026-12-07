@@ -40,7 +40,7 @@ Magento's **declarative schema** makes this statically answerable. Every module 
 | Dropped column | INSTANT on MariaDB 10.4+ and MySQL 8.0.29+; INPLACE (rebuild) on older servers, for an indexed column, or on a table with a fulltext index | ~0s when instant, otherwise grows with rows and data size |
 | **Changed column type, or a shorter length** | COPY | the slow, blocking class — grows with rows and data size |
 | Longer `varchar` | metadata while the length still fits the same number of length bytes; COPY when it crosses 255 bytes | ~0s, or a full copy |
-| Column changed between NULL and NOT NULL | INPLACE (rebuild) on MariaDB 10.4+; costed as a COPY on MySQL | on MariaDB about 40% of a copy; otherwise a full copy |
+| Column changed between NULL and NOT NULL | INPLACE (rebuild); on MySQL a change to NOT NULL is a COPY | about 40% of a copy; a full copy for NOT NULL on MySQL |
 | Added unique or primary key | INPLACE | grows with rows |
 | Added foreign key | metadata when the column is already indexed; otherwise an index build | ~0s, or grows with rows |
 
@@ -52,7 +52,7 @@ Two notes on that table (agent 0.17.3 and later):
 Four more, measured on our test server and built into agent versions after 0.17.4:
 
 - **Longer `varchar`.** `varchar(32)` to `varchar(50)` added nothing to the schema step. `varchar(32)` to `varchar(100)` was a 30-second copy of a 716 MB table, because 100 characters need more than 255 bytes in utf8mb4. `db_schema.xml` does not say which character set a column uses, so the agent only calls a longer `varchar` free when it stays on the same side of 255 bytes at both 3 and 4 bytes per character.
-- **NULL and NOT NULL.** On MariaDB, changing only whether a column allows NULL rebuilds the table in place. That took 9 seconds where a copy of the same table took 19 to 39. We have not measured this on MySQL, Percona Server or Aurora, so there it is still costed as a copy (agent 0.17.5 used the faster figure on every server; later versions do not).
+- **NULL and NOT NULL.** On MariaDB, changing only whether a column allows NULL rebuilds the table in place. That took 9 seconds where a copy of the same table took 19 to 39. We have not measured this on MySQL, Percona Server or Aurora, so there the agent follows the MySQL manual: a change to NULL is an in-place rebuild, and a change to NOT NULL is a copy, because MySQL only does it in place under a strict SQL mode and Magento runs its schema setup without one (agent 0.17.5 used the faster figure for both directions on every server).
 - **Fulltext indexes.** A table with a fulltext index is rebuilt for any added or dropped column, and that rebuild runs at the pace of a copy. Agent 0.17.4 and older forecast an added column there as instant.
 - **One statement per table.** Magento sends all changes to one table as a single `ALTER TABLE`. A table that is copied or rebuilt is rewritten once, however many of its columns change, and that rewrite builds new indexes too. The agent costs the heaviest rewrite and marks the other changes on that table as done by it. Agent 0.17.4 and older added them up.
 
