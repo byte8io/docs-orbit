@@ -72,8 +72,8 @@ Agent versions up to 0.17.2 used a fixed 3 seconds here, which was too low on sl
 
 | Confidence | Meaning |
 |---|---|
-| `high` | No data patches; every row-dependent change was sized with a real row count; and the fixed cost was measured on this host in at least three earlier deploys. |
-| `medium` | No data patches, but some row counts were unavailable (class defaults used), or the fixed cost has been measured fewer than three times. |
+| `high` | No data patches; every row-dependent change was sized with a real row count; the fixed cost was measured on this host in at least three earlier deploys; and the table changes add up to less than 5 seconds. |
+| `medium` | No data patches, but some row counts were unavailable (class defaults used), or the fixed cost has been measured fewer than three times, or the table changes are estimated at 5 seconds or more. The table-change rates are general figures, not measured on your host, so a forecast that leans on them is never `high` (agent versions after 0.17.3). |
 | `low` | The release ships **changed or new data patches** (`Setup/Patch/Data/*.php`). Patches are arbitrary PHP — a patch that backfills 5M rows can dwarf every DDL estimate. Changed patches are listed by name so you can review them. Also `low`: the fixed cost has never been measured on this host, so it is an estimate. |
 
 Treat a `low`-confidence forecast as "at least this long."
@@ -102,7 +102,7 @@ The prediction is the whole window, fixed cost included. Set the limit above you
 
 - The old release's schema files are a proxy for the live DB. If someone changed the DB out-of-band (manual `ALTER`, third-party installer), the diff won't see it — but then `setup:upgrade` behaviour was already unpredictable.
 - `information_schema.table_rows` is an InnoDB estimate (can be ±10–20%). Good enough for "10s vs 4 minutes"; don't read it as a benchmark.
-- Throughput constants are deliberately conservative for mid-range hosting. Your NVMe box will usually beat the estimate.
+- Throughput constants are deliberately conservative for mid-range hosting. Your NVMe box will usually beat the estimate. On our own test server a 2-million-row table copy forecast at 40 seconds took about 10, and an index build forecast at 20 seconds took about 6.
 - The fixed cost is learned per host, so the first one to three forecasts on a new host (or after deleting `shared/orbit/forecast-history.json`) are less reliable than later ones. The confidence level says so.
 - With the [safe-schema split](./safe-schema-split) switched on, the schema step runs before the window, but the prediction still counts it. Read the prediction as an upper bound there.
 - Data patches are listed, not costed. There is no static analysis that can predict arbitrary PHP; anyone claiming otherwise is guessing too.
