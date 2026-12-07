@@ -45,7 +45,7 @@ Those versions compared names. On a stock Magento they reported dozens of constr
 
 ### Column defaults
 
-Orbit compares a column's default the way Magento does: by value, not by spelling (agent versions after 0.17.5). `0` and `0.0000` are the same decimal default, `true` and `1` the same boolean, and MariaDB's `current_timestamp()` is MySQL's `CURRENT_TIMESTAMP`. A timestamp column's `ON UPDATE` is compared too. Text, blob, JSON and date columns carry no default in Magento's comparison, so none is compared.
+Orbit compares a column's default the way Magento does: by value, not by spelling (agent 0.17.6 and later). `0` and `0.0000` are the same decimal default, `true` and `1` the same boolean, and MariaDB's `current_timestamp()` is MySQL's `CURRENT_TIMESTAMP`. A timestamp column's `ON UPDATE` is compared too. Text, blob, JSON and date columns carry no default in Magento's comparison, so none is compared.
 
 :::caution Agent 0.17.5 and older
 Those versions did not look at defaults. A release whose only schema change was a column default was reported as up to date while `setup:db:status` reported it as pending (`agree=NO` in the shadow line). With native status checks switched on, such a release would not have run `setup:upgrade`. Upgrade the agent before you switch them on.
