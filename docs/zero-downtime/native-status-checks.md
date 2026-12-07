@@ -18,7 +18,7 @@ The native check mirrors Magento 2.4's own `setup:db:status` validators one by o
 |---|---|
 | Module versions | `setup_version` in each enabled module's `etc/module.xml` vs the `setup_module` table |
 | Schema and data patches | `Setup/Patch/Schema` and `Setup/Patch/Data` classes of enabled modules vs `patch_list`, honouring the legacy `PatchVersionInterface` skip rule |
-| Declarative schema | the merged `db_schema.xml` of enabled modules (plus the primary `app/etc/db_schema.xml`) vs `information_schema` for every declared table: missing tables, columns, indexes and constraints; column type, nullability, unsigned, identity, length, precision and scale; whitelisted elements Magento would drop |
+| Declarative schema | the merged `db_schema.xml` of enabled modules (plus the primary `app/etc/db_schema.xml`) vs `information_schema` for every declared table: missing tables, columns, indexes and constraints; column type, nullability, unsigned, identity, length, precision, scale, default value and `ON UPDATE`; whitelisted elements Magento would drop |
 | Themes | every registered theme vs the `theme` table, in both directions |
 | Config import | the same per-section hash Magento stores in the `flag` table, computed by a short PHP script with no Magento bootstrap |
 
@@ -43,7 +43,15 @@ An index or foreign key that is in the database and in a module's `db_schema_whi
 Those versions compared names. On a stock Magento they reported dozens of constraints as missing while `setup:db:status` said the database was up to date (`agree=NO` in the shadow line). Upgrade the agent before you switch native status checks on.
 :::
 
-A small set of properties is deliberately not compared yet: column defaults, charset and collation, table engine and table comments. A release that changes only those is reported as up to date by the native check while Magento would report pending. The shadow comparison below exists to measure how often that happens.
+### Column defaults
+
+Orbit compares a column's default the way Magento does: by value, not by spelling (agent versions after 0.17.5). `0` and `0.0000` are the same decimal default, `true` and `1` the same boolean, and MariaDB's `current_timestamp()` is MySQL's `CURRENT_TIMESTAMP`. A timestamp column's `ON UPDATE` is compared too. Text, blob, JSON and date columns carry no default in Magento's comparison, so none is compared.
+
+:::caution Agent 0.17.5 and older
+Those versions did not look at defaults. A release whose only schema change was a column default was reported as up to date while `setup:db:status` reported it as pending (`agree=NO` in the shadow line). With native status checks switched on, such a release would not have run `setup:upgrade`. Upgrade the agent before you switch them on.
+:::
+
+A small set of properties is deliberately not compared yet: charset and collation, table engine and table comments. A release that changes only those is reported as up to date by the native check while Magento would report pending. The shadow comparison below exists to measure how often that happens.
 
 ## Shadow first, then switch
 
