@@ -42,7 +42,7 @@ For a **code-only deploy** with no DB migrations and no module drift:
 9. cd current && bin/magento cache:flush
 10. curl health-check URL → 200
 11. Status: succeeded, maintenance window: none
-12. Prune old releases beyond keep_releases
+12. Prune old releases beyond keep_releases (a release directory left by a deploy that failed is removed when the next deploy starts, and does not count towards `keep_releases`; agent versions after 0.17.6)
 ```
 
 The user-visible window where customers might notice anything: **nothing**. The symlink swap is atomic at the syscall level. `cache:flush` runs in the new release; in-flight requests on the old release continue serving from their now-stale code (held by PHP-FPM workers), new requests hit the new release immediately.
