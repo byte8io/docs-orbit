@@ -74,8 +74,8 @@ GraphQL (CI):
 ```graphql
 mutation {
   createDeployment(input: {
-    environmentId: "env_..."
-    deployType: FULL
+    environmentId: "9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+    deployType: "full"
     gitRef: "abc1234"
   }) { id status }
 }

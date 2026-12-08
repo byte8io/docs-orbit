@@ -57,6 +57,8 @@ The blast radius if a PAT leaks is therefore the same as your user account being
 
 ### GitHub Actions
 
+Save the token as a repository secret named `ORBIT_PAT` (repository **Settings → Secrets and variables → Actions**) and the environment's ID as a variable named `ORBIT_ENV_ID`. The ID is the last part of the environment's dashboard address: `orbit.byte8.io/dashboard/environments/<id>`.
+
 ```yaml
 name: Deploy to production
 
@@ -68,39 +70,59 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Orbit deploy
+      - name: Start the deploy
+        id: start
         env:
           ORBIT_PAT: ${{ secrets.ORBIT_PAT }}
-          ORBIT_ENV_ID: env_01HXYZ...
+          ORBIT_ENV_ID: ${{ vars.ORBIT_ENV_ID }}
+          GIT_REF: ${{ github.sha }}
         run: |
-          DEPLOYMENT_ID=$(curl -fsSL -X POST https://orbit.byte8.io/graphql \
+          set -euo pipefail
+          body=$(jq -n --arg env "$ORBIT_ENV_ID" --arg ref "$GIT_REF" '{
+            query: "mutation Start($input: CreateDeploymentInput!) { createDeployment(input: $input) { id } }",
+            variables: { input: { environmentId: $env, deployType: "full", gitRef: $ref } }
+          }')
+          response=$(curl -sS -X POST https://orbit.byte8.io/graphql \
             -H "Authorization: Bearer $ORBIT_PAT" \
             -H "Content-Type: application/json" \
-            -d '{
-              "query": "mutation { createDeployment(input: { environmentId: \"'"$ORBIT_ENV_ID"'\", deployType: FULL, gitRef: \"'"${{ github.sha }}"'\" }) { id } }"
-            }' | jq -r .data.createDeployment.id)
-          echo "Deployment queued: $DEPLOYMENT_ID"
+            -d "$body")
+          if [ "$(echo "$response" | jq '.errors | length // 0')" != "0" ]; then
+            echo "::error::$(echo "$response" | jq -r '.errors[0].message')"
+            exit 1
+          fi
+          echo "id=$(echo "$response" | jq -r '.data.createDeployment.id')" >> "$GITHUB_OUTPUT"
 
-      - name: Wait for completion
+      - name: Wait for the result
         env:
           ORBIT_PAT: ${{ secrets.ORBIT_PAT }}
+          DEPLOYMENT_ID: ${{ steps.start.outputs.id }}
         run: |
-          for i in {1..60}; do
-            STATUS=$(curl -fsSL -X POST https://orbit.byte8.io/graphql \
+          set -euo pipefail
+          body=$(jq -n --arg id "$DEPLOYMENT_ID" '{
+            query: "query Status($id: UUID!) { deployment(id: $id) { status errorMessage } }",
+            variables: { id: $id }
+          }')
+          for _ in $(seq 1 360); do
+            response=$(curl -sS -X POST https://orbit.byte8.io/graphql \
               -H "Authorization: Bearer $ORBIT_PAT" \
               -H "Content-Type: application/json" \
-              -d '{"query":"{ deployment(id: \"'"$DEPLOYMENT_ID"'\") { status } }"}' \
-              | jq -r .data.deployment.status)
-            echo "Status: $STATUS"
-            case "$STATUS" in
-              SUCCEEDED) exit 0 ;;
-              FAILED|ROLLED_BACK) exit 1 ;;
+              -d "$body")
+            status=$(echo "$response" | jq -r '.data.deployment.status // empty')
+            echo "Status: $status"
+            case "$status" in
+              completed) exit 0 ;;
+              failed|cancelled)
+                echo "::error::$(echo "$response" | jq -r '.data.deployment.errorMessage // "no reason given"')"
+                exit 1
+                ;;
             esac
             sleep 5
           done
-          echo "Timeout waiting for deploy"
+          echo "::error::Gave up waiting after 30 minutes"
           exit 1
 ```
+
+`deployType` is a string: `"full"` or `"code"`. The statuses are `pending`, `running`, `completed`, `failed` and `cancelled`. A deploy that Orbit rolled back on its own ends as `failed`.
 
 Or skip the polling and use the simpler SSH-from-CI pattern with `--watch` (see [triggering](/docs/deployments/triggering#pattern-a-ssh-to-host)).
 
@@ -116,7 +138,7 @@ SHA=$(gh api repos/$REPO/commits/main --jq .sha)
 curl -fsSL -X POST https://orbit.byte8.io/graphql \
   -H "Authorization: Bearer $ORBIT_PAT" \
   -H "Content-Type: application/json" \
-  -d "{\"query\":\"mutation { createDeployment(input: { environmentId: \\\"$ORBIT_ENV_ID\\\", deployType: FULL, gitRef: \\\"$SHA\\\" }) { id } }\"}"
+  -d "{\"query\":\"mutation { createDeployment(input: { environmentId: \\\"$ORBIT_ENV_ID\\\", deployType: \\\"full\\\", gitRef: \\\"$SHA\\\" }) { id } }\"}"
 ```
 
 ## Rotation

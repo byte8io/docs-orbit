@@ -41,7 +41,7 @@ For a **code-only deploy** with no DB migrations and no module drift:
 8. ln -sfn releases/<NEW> current               ← atomic swap (instant)
 9. cd current && bin/magento cache:flush
 10. curl health-check URL → 200
-11. Status: succeeded, maintenance window: none
+11. Status: completed, maintenance window: none
 12. Prune old releases beyond keep_releases
 ```
 
@@ -68,7 +68,7 @@ For a **full deploy with DB migrations**:
 12. ln -sfn releases/<NEW> current               ← atomic swap
 13. cd current && bin/magento cache:flush
 14. curl health-check URL → 200
-15. Status: succeeded, maintenance window: migrations
+15. Status: completed, maintenance window: migrations
 ```
 
 The 503 window covers ONLY steps 7–9 — typically 20–60 seconds for a typical migration. Composer, di:compile, and static-content:deploy (the heavy steps, several minutes combined) happen with the site serving normally from the old release.

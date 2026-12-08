@@ -65,8 +65,8 @@ curl -X POST https://orbit.byte8.io/graphql \
     "query": "mutation Create($input: CreateDeploymentInput!) { createDeployment(input: $input) { id status } }",
     "variables": {
       "input": {
-        "environmentId": "env_01HXYZ...",
-        "deployType": "FULL",
+        "environmentId": "9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+        "deployType": "full",
         "gitRef": "abc1234"
       }
     }
@@ -74,6 +74,8 @@ curl -X POST https://orbit.byte8.io/graphql \
 ```
 
 Returns the deployment ID; poll `deployment(id:)` for status, or subscribe via the dashboard's per-deploy log viewer.
+
+`environmentId` is the last part of the environment's dashboard address (`orbit.byte8.io/dashboard/environments/<id>`). `deployType` is a string, `"full"` or `"code"`.
 
 ## GitHub Actions
 
@@ -104,11 +106,11 @@ Cleaner separation — no SSH from CI at all:
       -H "Authorization: Bearer $ORBIT_PAT" \
       -H "Content-Type: application/json" \
       -d '{
-        "query": "mutation { createDeployment(input: { environmentId: \"env_01HXYZ...\", deployType: FULL, gitRef: \"'"${{ github.sha }}"'\" }) { id } }"
+        "query": "mutation { createDeployment(input: { environmentId: \"9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f\", deployType: \"full\", gitRef: \"'"${{ github.sha }}"'\" }) { id } }"
       }'
 ```
 
-The CI job exits as soon as the deploy is queued. To block on completion, poll `deployment(id:)` in a follow-up step. (Or just `ssh prod 'orbit-agent deploy --watch'` instead — pragmatic combo.)
+The CI job exits as soon as the deploy is queued. To block on completion, poll `deployment(id:)` in a follow-up step; a full workflow that does both is on the [Personal Access Tokens](/docs/api/personal-access-tokens#github-actions) page. (Or just `ssh prod 'orbit-agent deploy --watch'` instead — pragmatic combo.)
 
 ## Scheduling
 
@@ -132,7 +134,7 @@ Every triggered deployment shows up in the dashboard with:
 - The **person** who triggered it, the channel (`dashboard`, `personal token`, `CLI`, `host only`) and the attribution (`verified`, `inferred`, `host only`) — see [Identified deploys](/docs/teams/identified-deploys)
 - Token name when a token was involved
 - Type, version, git_ref
-- Status (`pending`, `running`, `succeeded`, `failed`, `rolled_back`)
+- Status (`pending`, `running`, `completed`, `failed`, `cancelled`)
 - Maintenance window class (`none`, `migrations`, `drift`, `always`, `failed_rollback`)
 - Duration
 - Full agent log

@@ -22,7 +22,7 @@ Happens when the post-swap health check fails:
    - ln -sfn releases/<PREVIOUS> current
    - maintenance:disable (if it was enabled by this deploy)
    - cache:flush on the now-current (previous) release
-   - Status: rolled_back
+   - Status: failed
    - Maintenance window class: failed_rollback
 ```
 

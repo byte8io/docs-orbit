@@ -94,7 +94,7 @@ The post-swap health check failed. Orbit:
 2. Ran `maintenance:disable` (if it was enabled)
 3. Ran `cache:flush` on the now-current (previous) release
 
-Deployment status: `rolled_back`. Site is back up on the old release. ([rollback](/docs/deployments/rollback))
+Deployment status: `failed`. Site is back up on the old release. ([rollback](/docs/deployments/rollback))
 
 The new (broken) release stays in `releases/<TIMESTAMP>/` for forensics — `ls` to find it, inspect, then manually `rm -rf` once you've extracted what you need.
 
