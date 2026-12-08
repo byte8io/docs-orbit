@@ -83,6 +83,7 @@ jobs:
             variables: { input: { environmentId: $env, deployType: "full", gitRef: $ref } }
           }')
           response=$(curl -sS -X POST https://orbit.byte8.io/graphql \
+            -A "my-store-ci/1.0" \
             -H "Authorization: Bearer $ORBIT_PAT" \
             -H "Content-Type: application/json" \
             -d "$body")
@@ -104,6 +105,7 @@ jobs:
           }')
           for _ in $(seq 1 360); do
             response=$(curl -sS -X POST https://orbit.byte8.io/graphql \
+              -A "my-store-ci/1.0" \
               -H "Authorization: Bearer $ORBIT_PAT" \
               -H "Content-Type: application/json" \
               -d "$body")
@@ -121,6 +123,8 @@ jobs:
           echo "::error::Gave up waiting after 30 minutes"
           exit 1
 ```
+
+Keep the `-A` line (any name of your own will do). Orbit's API sits behind Cloudflare, which answers a request from a CI runner that carries curl's default `User-Agent` with a challenge page (HTTP 403, an HTML page titled "Just a moment…") before it reaches Orbit.
 
 `deployType` is a string: `"full"` or `"code"`. The statuses are `pending`, `running`, `completed`, `failed` and `cancelled`. A deploy that Orbit rolled back on its own ends as `failed`.
 
