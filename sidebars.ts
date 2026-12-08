@@ -71,6 +71,7 @@ const sidebars: SidebarsConfig = {
         'zero-downtime/overview',
         'zero-downtime/maintenance-window',
         'zero-downtime/traffic-hold',
+        'zero-downtime/waiting-page',
         'zero-downtime/migration-intelligence',
         'zero-downtime/safe-schema-split',
         'zero-downtime/native-status-checks',
