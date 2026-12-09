@@ -10,7 +10,7 @@ The meat of agent onboarding. One command does:
 
 - **Preflight checks** — PHP version parity (vs `composer.lock` when `--magento-source` is given), Composer Marketplace `auth.json` presence, php-fpm socket detection. Warnings only; `init` proceeds regardless and surfaces them in the summary.
 - **Builds the Capistrano deploy tree** — `releases/`, `shared/`, `current` placeholder.
-- **Seeds `shared/nginx.conf`** from a bundled Magento 2.4.x sample (greenfield) or copies the existing one (migration).
+- **Seeds `shared/nginx.conf`** from a bundled Magento 2.4.x sample (greenfield) or copies the existing one (migration). Either way the `SCRIPT_FILENAME` lines use `$realpath_root`, so PHP runs the new release from the first request after a deploy. A host set up with agent 0.19.2 or earlier needs [one change](/docs/zero-downtime/php-and-the-current-symlink#change-a-host-set-up-earlier).
 - **Sets group ownership + setgid** on the whole `deploy_path/` tree so php-fpm has read access everywhere. Executable bits on files (`bin/magento`, hook scripts) are preserved.
 - **Writes config** to `~/orbit-agent.env`.
 - **Registers with the control plane** using the token.

@@ -66,7 +66,9 @@ The first place to look: the per-deployment log in the dashboard. Every shell co
 | Symptom | Cause | Fix |
 |---|---|---|
 | `ln -sfn: permission denied` | Deploy user doesn't own `current` or its parent | `sudo chown $USER:www-data /var/www/magento /var/www/magento/current`, redeploy. |
-| Site 500s for a few seconds after the swap | OPcache hasn't picked up new files | `opcache_reset()` via a post-swap hook, or set `opcache.validate_timestamps=1`. Tradeoff: validation costs perf. |
+| Deploy succeeds, but the site runs the old code for minutes or hours | nginx passes PHP the script path through the `current` symlink (`$document_root`), and PHP remembers where it led | Use `$realpath_root` in the `SCRIPT_FILENAME` lines and reload nginx. See [PHP and the `current` symlink](/docs/zero-downtime/php-and-the-current-symlink). |
+| 500 or 404 for some seconds after a deploy; the PHP error log names a release directory that no longer exists | Same cause: PHP was still running a release old enough to be removed | Same fix. |
+| Deploy log shows `⚠ PHP is still running the previous release` | The agent asked the PHP workers after the switch | Same fix. |
 | Site immediately reverts (auto-rollback) | Health check failed | See "Health check" below. |
 
 ## Health check

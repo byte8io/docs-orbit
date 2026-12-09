@@ -121,6 +121,8 @@ sudo nginx -t && sudo systemctl reload nginx
 
 The `current` symlink doesn't exist yet — that's expected, the first deploy creates it.
 
+If you use an nginx config of your own in place of `shared/nginx.conf`, pass PHP the script path as `$realpath_root$fastcgi_script_name`. See [PHP and the `current` symlink](/docs/zero-downtime/php-and-the-current-symlink).
+
 ## 6. First deploy
 
 In the dashboard → environment page → **Deploy**:

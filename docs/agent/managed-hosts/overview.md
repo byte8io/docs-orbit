@@ -20,7 +20,7 @@ Orbit handles this via a **host profile**: a flag on `orbit-agent init` (or auto
 
 | Profile | Process supervisor | FPM reload | Vhost config | Status |
 |---|---|---|---|---|
-| `self-hosted` (default) | systemd | `sudo systemctl reload php-fpm` (via sudoers carve-out) | Edit `/etc/nginx/sites-available/...` directly | Stable since v0.3.0 |
+| `self-hosted` (default) | systemd | Not needed: nginx passes PHP the release's real path ([`$realpath_root`](/docs/zero-downtime/php-and-the-current-symlink)) | Edit `/etc/nginx/sites-available/...` directly | Stable since v0.3.0 |
 | [`maxcluster`](/docs/agent/managed-hosts/maxcluster) | Supervisor (per-user) | `cluster-control php:restart`, run by the agent | `htdocs` symlink to `current/pub` | Supported from v0.17.0 |
 | [`hypernode`](/docs/agent/managed-hosts/hypernode) | Supervisor | `hypernode-servicectl reload`, run by the agent | `hypernode-manage-vhosts --webroot` | Supported from v0.17.0 |
 | `cloudways`, `plesk`, `cpanel`, ... | — | — | — | Not yet — open an issue or get in touch if you need one |

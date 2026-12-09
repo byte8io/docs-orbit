@@ -148,7 +148,7 @@ With [several environments on one server](/docs/agent/multiple-environments), ea
 |---|---|---|
 | Keeps the agent running | systemd (`init --systemd`) | Supervisor (`init --supervisor`) |
 | Restart the agent | `sudo systemctl restart orbit-agent` | `supervisorctl restart orbit-agent` |
-| PHP-FPM after a deploy | Your post-deploy hook, e.g. `sudo systemctl reload php-fpm` | The agent runs `hypernode-servicectl reload` |
+| PHP-FPM after a deploy | Not needed with [`$realpath_root`](/docs/zero-downtime/php-and-the-current-symlink) in the nginx config | The agent runs `hypernode-servicectl reload` |
 | Web server config | You edit the nginx vhost | `hypernode-manage-vhosts` sets the web root; Hypernode manages nginx |
 | File ownership | Deploy tree shared with the `www-data` group | Not needed — PHP-FPM runs as `app` |
 | Agent log | `journalctl -u orbit-agent` | `~/.local/state/orbit-agent/orbit-agent.log` |

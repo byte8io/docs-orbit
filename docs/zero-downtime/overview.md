@@ -26,6 +26,8 @@ The technique is Capistrano-style atomic releases. Nothing novel — it's a 15-y
 
 nginx is configured to serve from `current/pub`. That symlink is the only thing that changes between releases.
 
+nginx must pass PHP the release's real path (`$realpath_root`), not the path through the symlink. Otherwise PHP keeps running the previous release after the switch. `init` sets this up; see [PHP and the `current` symlink](./php-and-the-current-symlink.md).
+
 ## The deploy sequence
 
 For a **code-only deploy** with no DB migrations and no module drift:
@@ -102,7 +104,7 @@ The dashboard shows which gates fired for each deploy as a chip on the deploymen
 
 > If newpath already exists, it will be atomically replaced, so that there is no point at which another process attempting to access newpath will find it missing.
 
-So `ln -sfn releases/NEW current` either succeeds (current points at NEW) or fails (current still points at OLD). There's no in-between state. nginx + PHP-FPM resolve `current/` on every request, picking up the new target on the next file access.
+So `ln -sfn releases/NEW current` either succeeds (current points at NEW) or fails (current still points at OLD). There's no in-between state. nginx resolves `current/` on every request and hands PHP the release's real path, so the next request runs the new release. This depends on `$realpath_root` in the nginx config: PHP on its own remembers where a symlink led. See [PHP and the `current` symlink](./php-and-the-current-symlink.md).
 
 ## Why in-flight requests don't break
 

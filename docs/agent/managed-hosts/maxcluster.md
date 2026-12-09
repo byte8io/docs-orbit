@@ -196,7 +196,7 @@ On an existing deploy tree, `init` only rewrites the settings file and restarts 
 |---|---|---|
 | Keeps the agent running | systemd (`init --systemd`) | Supervisor (`init --supervisor`) |
 | Restart the agent | `sudo systemctl restart orbit-agent` | `supervisorctl restart orbit-agent` |
-| PHP-FPM after a deploy | Your post-deploy hook, e.g. `sudo systemctl reload php-fpm` | The agent runs `cluster-control php:restart` |
+| PHP-FPM after a deploy | Not needed with [`$realpath_root`](/docs/zero-downtime/php-and-the-current-symlink) in the nginx config | The agent runs `cluster-control php:restart` |
 | Web server config | You edit the nginx vhost | `htdocs` symlink; Maxcluster manages nginx |
 | File ownership | Deploy tree shared with the `www-data` group | Not needed — PHP-FPM runs as your user |
 | Agent log | `journalctl -u orbit-agent` | `~/.local/state/orbit-agent/orbit-agent.log` |
