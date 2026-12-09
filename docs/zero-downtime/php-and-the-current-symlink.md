@@ -14,7 +14,7 @@ So the path nginx hands to PHP decides which release PHP runs after a deploy.
 | `$realpath_root$fastcgi_script_name` | the new release, from the first request |
 | `$document_root$fastcgi_script_name` | the previous release, until PHP forgets the path or is reloaded |
 
-`orbit-agent init` writes `$realpath_root` into `shared/nginx.conf` in agent releases after 0.19.2. A host set up with an earlier release has `$document_root`, which is also what Magento's own `nginx.conf.sample` uses. [Change it once](#change-a-host-set-up-earlier).
+`orbit-agent init` writes `$realpath_root` into `shared/nginx.conf` from agent 0.19.3. A host set up with an earlier release has `$document_root`, which is also what Magento's own `nginx.conf.sample` uses. [Change it once](#change-a-host-set-up-earlier).
 
 ## What goes wrong with `$document_root`
 
