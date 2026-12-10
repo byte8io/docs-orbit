@@ -13,12 +13,30 @@ After every successful symlink swap, the agent hits the environment's **Health C
 ```
 1. ln -sfn releases/<NEW> current     (atomic swap)
 2. cd current && bin/magento cache:flush
-3. curl -fsS --max-time 30 "$HEALTH_CHECK_URL"
-   - 2xx → deployment marked complete
-   - non-2xx, timeout, connection refused → rollback
+3. GET "$HEALTH_CHECK_URL"              (up to 3 attempts, 2 seconds apart)
+   - 2xx on any attempt → deployment marked complete
+   - non-2xx, timeout or connection refused on all three → rollback
 ```
 
 Rollback flips the symlink back, runs `cache:flush` again on the previous release, and disables maintenance mode if it was enabled. The site is back up in seconds. ([rollback](/docs/deployments/rollback))
+
+### Where you see the result
+
+In agent releases after 0.19.3 the check has a row of its own:
+
+- `orbit-agent deploy --stream` prints `✓ check health` when it passes. When it fails, that row gets the `✗`, with what the agent did next under it:
+
+  ```
+    ✗ check health         6s
+        ↳ Auto-rollback: reverting to /var/www/magento/releases/20261209_205453
+        ↳ Auto-rollback completed
+
+  ✗ deploy failed · Health check failed: all 3 attempts failed, last error: HTTP 500 Internal Server Error
+  ```
+
+- The [deploy email](/docs/deployments/notifications) and the evidence record list it in the timeline as **Running the health check**.
+
+In 0.19.3 and earlier a passing check prints nothing in the stream, and a failing one is shown against the row before it, usually `release traffic`. The closing line names the real reason in every release.
 
 ## Recommended choices
 
@@ -100,9 +118,11 @@ Then set the environment's health check URL to `http://127.0.0.1/orbit-health.ph
 
 ## Timing
 
-The agent gives the health-check URL up to 30 seconds before considering it failed. Most Magento health endpoints respond in under 100ms.
+The agent makes up to three attempts, two seconds apart, and waits up to 10 seconds for each answer. The first 2xx passes the check. Most Magento health endpoints respond in under 100ms.
 
-If your check is genuinely slow (it shouldn't be, but say you're warming a complex page cache): consider running the warming in a separate post-deploy hook and keeping the health check trivial. The 30s is hardcoded — there's no per-environment override.
+A release that fails the check on every attempt is live for a few seconds before the rollback: about seven on a test host where each attempt answered 500 at once, and up to about 34 if every attempt times out.
+
+If your check is genuinely slow (it shouldn't be, but say you're warming a complex page cache): consider running the warming in a separate post-deploy hook and keeping the health check trivial. The attempts and the 10 seconds are hardcoded — there's no per-environment override.
 
 ## Disabling
 
