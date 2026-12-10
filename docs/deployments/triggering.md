@@ -51,6 +51,25 @@ ssh prod 'orbit-agent deploy --type full --stream'  # task list without a termin
 ssh prod 'orbit-agent deploy --type full --watch'   # CI: wait for the result
 ```
 
+The output names the environment, so you can tell two terminals apart:
+
+```
+Deployment scheduled
+  environment:  Staging
+  instance:     staging
+  id:           d482ccad-2b7b-456e-a612-c59c3f760feb
+  type:         full
+  version:      20261210_101718
+  git_ref:      staging
+
+▸ deploy full · Staging · release 20261210_101718
+  ✓ update code          19s  git archive
+  …
+✓ successfully deployed · Staging · release 20261210_101718 · 1m55s
+```
+
+`environment` is the name from the dashboard. `instance` is the agent instance you chose with `--name`; it is left out when the agent has no name or when both names are the same. This needs an agent and a server newer than 0.19.4. An agent talking to an older server shows the instance name in place of the environment name.
+
 The task list and `--watch` both block until the deploy completes or fails, and the exit code is 0 on success and non-zero on failure. Use either one in a script that should fail when the deploy fails.
 
 ## 3. GraphQL API

@@ -31,7 +31,7 @@ In agent releases after 0.19.3 the check has a row of its own:
         ↳ Auto-rollback: reverting to /var/www/magento/releases/20261209_205453
         ↳ Auto-rollback completed
 
-  ✗ deploy failed · Health check failed: all 3 attempts failed, last error: HTTP 500 Internal Server Error
+  ✗ deploy failed · Staging · Health check failed: all 3 attempts failed, last error: HTTP 500 Internal Server Error
   ```
 
 - The [deploy email](/docs/deployments/notifications) and the evidence record list it in the timeline as **Running the health check**.
