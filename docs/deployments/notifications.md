@@ -6,11 +6,11 @@ description: Email, Slack and webhook notifications when a deploy finishes.
 
 # Notifications
 
-Every environment can announce the end of a deploy in three ways. All three are configured on the environment's **Operations** tab and fire on the same terminal statuses: `completed`, `failed` and `cancelled`.
+Every environment can announce the end of a deploy in three ways. All three are configured under **Settings → Notifications** on the environment and fire on the same terminal statuses: `completed`, `failed` and `cancelled`.
 
 | Channel | What arrives | Setup |
 |---|---|---|
-| **Email** | A deploy summary with who triggered it, the phase timeline with timestamps, the health-check result, the maintenance window used and links to the deployment and its evidence record | Tick **Email the team** and/or list extra recipients |
+| **Email** | A deploy summary with who triggered it, the phase timeline with timestamps, the health-check result, the maintenance window used and links to the deployment and its evidence record | Turn on **Email the team** and/or list extra recipients |
 | **Slack** | A Block Kit message with the same facts and links | Paste a Slack incoming-webhook URL |
 | **Webhook** | A flat JSON payload for Discord, Mattermost or your own receiver | Paste any other HTTPS URL |
 
@@ -37,7 +37,7 @@ The **Notify on successful deploys** toggle applies to all three channels. Turn 
 
 ## Slack
 
-Paste an incoming-webhook URL from `hooks.slack.com` into **Notification Webhook URL**. Orbit recognises the host and sends a Block Kit message: a header with the status and environment, a field grid with release, type, duration, who triggered it and git ref, the error text for failures, and a context line with the start and finish time in the reader's local time and links to the deployment and the evidence record.
+Paste an incoming-webhook URL from `hooks.slack.com` into **Webhook URL**. Orbit recognises the host and sends a Block Kit message: a header with the status and environment, a field grid with release, type, duration, who triggered it and git ref, the error text for failures, and a context line with the start and finish time in the reader's local time and links to the deployment and the evidence record.
 
 ## Webhooks
 

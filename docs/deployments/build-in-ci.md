@@ -16,7 +16,7 @@ Use it when the build is heavy for the host, or when one build should go to seve
 2. `orbit-agent build-and-upload` packs the directory, uploads it to Orbit's artifact storage and starts the deploy. The [`byte8io/orbit-deploy`](https://github.com/byte8io/orbit-deploy) GitHub Action wraps that command.
 3. The agent on the host downloads and verifies the tarball, extracts it into a new release directory, links the shared files and directories, runs any database upgrade, and switches the release live as usual.
 
-Set the environment to **Artifact** under *Source provisioning* in the dashboard first. An Artifact environment refuses a deploy that brings no artifact. A Git environment does not use an uploaded artifact: it builds the commit on the host as before.
+Set the environment's **Source** to **Artifact** first, under Settings → Source. An Artifact environment refuses a deploy that brings no artifact. A Git environment does not use an uploaded artifact: it builds the commit on the host as before.
 
 ## What the tarball must contain
 
@@ -132,6 +132,19 @@ Measured on a test store (Magento 2.4.9, 391 modules, three frontend themes, two
 | Whole GitHub job | 3 min 15 s |
 
 Each release is a full copy on the host (about 1.3 GB here), where a git-mode deploy shares unchanged build output between releases. Allow for that in *Releases to keep*.
+
+## Removing unused artifacts
+
+An upload that no deployment ended up using stays in storage: a CI job that failed between the upload and the deploy leaves one behind.
+
+Turn on **Delete unused artifacts daily** under Settings → Source and Orbit clears them once a day. It removes an artifact of this environment only when both are true:
+
+- no deployment of the environment refers to it, whatever that deployment's status
+- it was uploaded more than an hour ago, so an upload that is still on its way to a deploy is safe
+
+An artifact that a deployment refers to is never removed, however old, so **Redeploy** and **Promote** keep working for every deployment in your history.
+
+The switch is off for a new environment.
 
 ## Troubleshooting
 

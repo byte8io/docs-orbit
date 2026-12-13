@@ -40,6 +40,8 @@ const sidebars: SidebarsConfig = {
       label: 'Environments',
       items: [
         'environments/overview',
+        'environments/build-settings',
+        'environments/hooks',
         'environments/shared-dirs',
         'environments/agent-tokens',
         'environments/health-checks',

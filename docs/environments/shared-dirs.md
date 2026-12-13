@@ -1,5 +1,5 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Shared dirs and files
 description: Per-release vs shared state. The defaults mirror PHP Deployer's Magento recipe. Override when you have extra persistent paths.
 ---
@@ -46,7 +46,7 @@ Sharing any of these causes stale-cache bugs after `setup:upgrade` partially cle
 
 ## Customising
 
-Override via the dashboard's environment → Magento tab. Two textareas, one path per line.
+Override under Settings → Shared paths on the environment. Two text areas, one path per line.
 
 :::warning Filling the textareas REPLACES the defaults — it doesn't merge.
 

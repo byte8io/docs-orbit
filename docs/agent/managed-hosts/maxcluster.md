@@ -81,7 +81,7 @@ To try the agent in the foreground first, leave out `--supervisor`, run `orbit-a
 
 The PHP version you choose in the Managed Center applies to PHP-FPM only. Commands run over SSH — `bin/magento`, `composer` — keep using the server's default PHP, which may be a different version.
 
-In the Orbit dashboard, open the environment and set **PHP CLI Binary** to the version your site runs on:
+In the Orbit dashboard, open the environment's **Settings** and, under General, set **PHP CLI binary** to the version your site runs on:
 
 ```
 /usr/bin/php8.3

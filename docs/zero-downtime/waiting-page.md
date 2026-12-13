@@ -31,7 +31,7 @@ The line with the time left reads "About 40 seconds left", rounded to five secon
 
 ## Colours, language and wording
 
-Open the environment, choose **Edit**, then the **Waiting page** tab. Every field is optional. Changes apply from the next deploy.
+Open the environment, choose **Settings**, then **Waiting page**. Every field is optional. Changes apply from the next deploy.
 
 | Setting | What it does | Built-in |
 |---|---|---|
@@ -46,7 +46,7 @@ Notes:
 - **Colours are checked together.** The dashboard refuses a text colour that cannot be read on the background. If you set a light background, set a dark text colour with it.
 - **A blank wording field keeps the agent's wording.** You can change the heading alone.
 - **You can add a language the agent does not have.** It needs both a heading and a message. The line with the time left is not shown in that language, because the agent has no wording for it.
-- **The tab has a preview.** It shows the page in each language as you type.
+- **The section has a preview.** It shows the page in each language as you type.
 
 ## A page of your own
 

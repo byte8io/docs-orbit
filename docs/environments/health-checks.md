@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: Health checks
 description: The URL Orbit hits after the symlink swap to decide whether to keep or roll back. Pick a path that actually exercises Magento boot.
 ---
@@ -57,23 +57,23 @@ The loopback `http://127.0.0.1/health_check.php` is ideal, but two common stagin
 1. **HTTP Basic Auth** — the site is behind `auth_basic` (a staging password wall), so every request is `401`.
 2. **Name-based vhost** — nginx serves the site under `server_name staging.example.com`, so a loopback request with `Host: 127.0.0.1` doesn't match it and lands on the default server block → `404`.
 
-Rather than hand-adding an internal nginx server block, set two optional fields on the environment (Operations tab):
+Rather than hand-adding an internal nginx server block, set two optional fields on the environment (Settings → Release safety, under Health check):
 
 | Field | What the agent sends | Use when |
 |---|---|---|
-| **Health Check Host** | `Host: staging.example.com` | the site is a name-based vhost, so the loopback request routes to the right server block |
-| **Health Check Basic Auth** (`user:pass`) | `Authorization: Basic …` | the endpoint is behind HTTP Basic Auth |
+| **Host header** | `Host: staging.example.com` | the site is a name-based vhost, so the loopback request routes to the right server block |
+| **Basic Auth** (`user:pass`) | `Authorization: Basic …` | the endpoint is behind HTTP Basic Auth |
 
 With both set, you keep the fast, dependency-free loopback URL — no public-IP hairpin, no DNS, no TLS. For example, for a staging site at `staging.example.com` behind basic auth:
 
 ```
-Health Check URL:        http://127.0.0.1/health_check.php
-Health Check Host:       staging.example.com
-Health Check Basic Auth: deploy:s3cr3t
+URL:         http://127.0.0.1/health_check.php
+Host header: staging.example.com
+Basic Auth:  deploy:s3cr3t
 ```
 
 :::note
-**Health Check Basic Auth** is a secret. It's write-only in the dashboard (never read back — the form shows only whether one is stored) and is stored as text for now (encrypt-at-rest is on the roadmap, same as deploy keys). Needs agent **v0.7.1+** on the host.
+**Basic Auth** is a secret. It's write-only in the dashboard (never read back — the form shows only whether one is stored) and is stored as text for now (encrypt-at-rest is on the roadmap, same as deploy keys). Needs agent **v0.7.1+** on the host.
 :::
 
 ## What to avoid

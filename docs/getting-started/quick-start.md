@@ -18,20 +18,19 @@ End-to-end path: sign up → create an environment → install the agent → fir
 ## 1. Sign up + create an environment
 
 1. Sign in at [orbit.byte8.io](https://orbit.byte8.io).
-2. **Environments → New Environment.**
+2. **Environments → Add Environment.**
 3. Fill the form:
 
 | Field | Example |
 |---|---|
 | Name | `Production` |
 | Host | `203.0.113.10` *(display-only — no SSH from the control plane)* |
-| Deploy Path | `/var/www/magento` |
-| Health Check URL | `http://127.0.0.1/health_check.php` |
+| Deploy path | `/var/www/magento` |
 | Repository URL | `git@github.com:your-org/your-store.git` |
-| Deploy Branch | `main` |
-| Releases to Keep | `5` *(default)* |
+| Branch | `main` |
+| Health check URL | `http://127.0.0.1/health_check.php` |
 
-Leave **Shared dirs** and **Shared files** blank — the agent uses sensible Magento defaults. See [shared dirs](/docs/environments/shared-dirs) when you need to deviate.
+Everything else starts at a sensible default, including the shared directories and files and the five releases kept on the host. Change any of it later under the environment's **Settings**. See [environment settings](/docs/environments/overview#settings).
 
 ## 2. Issue an agent token
 

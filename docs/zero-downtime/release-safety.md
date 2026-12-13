@@ -1,12 +1,12 @@
 ---
 sidebar_position: 5
-title: Release safety — preflight, DB backup, cache warming
-description: Verify backing services before the disruptive phase, take an optional pre-migration database backup, and warm caches after the health check passes.
+title: Release safety — preflight, backups, cache warming
+description: Verify backing services before the disruptive phase, back up the database and the configuration files before they change, and warm caches after the health check passes.
 ---
 
 # Release safety
 
-Three lifecycle steps (v0.11.0) that harden the deploy around the parts Orbit already automates. All are configured per-environment; none require anything on the host beyond the agent.
+Four lifecycle steps that harden the deploy around the parts Orbit already automates. All are configured per-environment under **Settings → Release safety**; none require anything on the host beyond the agent.
 
 ## Service preflight
 
@@ -32,7 +32,7 @@ Notes:
 
 - Unix-socket endpoints (`/var/run/redis.sock`) are **skipped**, never reported as down.
 - OpenSearch/Elasticsearch config lives in `core_config_data`, not `env.php`, so it isn't probed (yet).
-- If your env.php intentionally names endpoints unreachable from the deploy host, disable the toggle (Environment → **Maintenance** tab).
+- If your env.php intentionally names endpoints unreachable from the deploy host, turn off **Check the database, Redis and RabbitMQ first** (Settings → Release safety).
 
 ## Pre-migration database backup
 
@@ -56,6 +56,29 @@ Restoring is standard MySQL:
 gunzip < shared/orbit/backups/db/20260728_141500.sql.gz | mysql -u <user> -p <dbname>
 ```
 
+## Configuration backup
+
+**On by default.** On every deploy the agent copies the store's two configuration files out of `shared/` before anything can change them:
+
+```
+shared/app/etc/env.php     → shared/orbit/backups/config/<version>/env.php
+shared/app/etc/config.php  → shared/orbit/backups/config/<version>/config.php
+```
+
+The copy is made before the database upgrade, before `app:config:import` and before the release goes live. With the [safe-schema split](./safe-schema-split.md) it is made before the schema step that runs with the store open.
+
+- **A file is copied only when it lives in `shared/`.** `env.php` does on every Orbit host. `config.php` usually comes with the release from git, and then the repository is its backup.
+- **The backup never fails a deploy.** If a copy does not succeed, the deploy log says so and the deploy carries on.
+- **Old backups are not removed.** Each deploy adds one small directory. Clear out `shared/orbit/backups/config/` yourself from time to time.
+
+To put a file back:
+
+```bash
+cp shared/orbit/backups/config/20260728_141500/env.php shared/app/etc/env.php
+```
+
+Turn it off under Settings → Release safety if you already back these files up another way.
+
 ## Cache warming
 
 **Off unless URLs are configured.** After the post-deploy health check passes — never inside a maintenance window, never before rollback detection — the agent GETs each configured URL to prime the full-page cache, OPcache, and block caches before real customers arrive:
@@ -67,11 +90,11 @@ Cache warming: 3 URL(s)
   warmed https://www.example.com/checkout/cart — 200 OK in 410ms
 ```
 
-Configure in Environment → **Operations** tab: one absolute URL per line (up to 50), `#` comments allowed. Warming is strictly best-effort — a failed warm is logged and never fails the deploy.
+Configure under Settings → Release safety, in **Pages to warm**: one absolute URL per line (up to 50), `#` comments allowed. Warming is strictly best-effort — a failed warm is logged and never fails the deploy.
 
 Good candidates: the homepage, your top category pages, top sellers, CMS landing pages. The first visitor after a deploy then hits a warm FPC instead of paying the cold-cache penalty.
 
-## How the three fit the deploy timeline
+## How they fit the deploy timeline
 
 ```
 prep → env.php linked
@@ -80,6 +103,7 @@ build (composer, di:compile, static content)
   ├─ migration analysis       ← predicted hold (Migration Intelligence)
   ├─ DB backup (opt-in)       ← before the window, no downtime added
 maintenance window / traffic hold
+  ├─ configuration backup     ← on every deploy, before any change
   └─ setup:upgrade → swap → cache:flush
 health check
   └─ cache warming            ← only after the release is verified good

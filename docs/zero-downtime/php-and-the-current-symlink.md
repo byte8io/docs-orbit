@@ -110,7 +110,7 @@ On [Maxcluster](../agent/managed-hosts/maxcluster.md) and [Hypernode](../agent/m
 
 Reload PHP-FPM after the switch. A reload starts fresh workers with empty caches.
 
-Set it as the environment's **Post-deploy Hook** (Hooks tab), which runs after the switch:
+Set it as the environment's **Post-deploy hook** (Settings → Deploy steps), which runs after the switch:
 
 ```bash
 sudo systemctl reload php8.3-fpm

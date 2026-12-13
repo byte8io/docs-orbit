@@ -64,7 +64,7 @@ status-shadow: db native=pending magento=pending agree=yes; config native=up-to-
 
 While the setting is off, Magento still decides and the second line records whether the two sources agreed. A disagreement is logged as a warning with the native detail.
 
-Turn on **Decide upgrades without booting Magento** in the environment's Magento tab once the shadow lines agree for that environment. From then on the native answer decides, the two Magento boots disappear from the deploy, and the config-import pre-check is replaced by the native answer as well.
+Turn on **Decide upgrades without booting Magento** under Settings → Zero-downtime on the environment once the shadow lines agree for that environment. From then on the native answer decides, the two Magento boots disappear from the deploy, and the config-import pre-check is replaced by the native answer as well.
 
 ## Interaction with other features
 

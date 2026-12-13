@@ -52,7 +52,7 @@ Idempotent; writes a once-a-minute crontab entry that removes the flag files if 
 
 ### 3. Enable the toggle
 
-Environment → Edit → **Maintenance** tab → *Traffic hold*. Set the **hold budget** if the default 25s doesn't fit — the ceiling is 60s because CDN and load-balancer timeouts (Cloudflare cuts at 100s, typical LBs at 30–60s) make longer holds dishonest.
+Environment → **Settings → Zero-downtime** → *Hold checkout traffic during the window*. Set **Longest wait, in seconds** (the hold budget) if the default 25s doesn't fit. It takes 5 to 120; keep it under your CDN's and load balancer's own timeout (Cloudflare cuts at 100s, typical LBs at 30–60s), or they give up on a held request before Orbit does. The nginx snippet is built from this number, so paste it again after you change it.
 
 ## What gets parked vs. shown the waiting page
 

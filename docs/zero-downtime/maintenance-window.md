@@ -100,11 +100,11 @@ The new (broken) release stays in `releases/<TIMESTAMP>/` for forensics — `ls`
 
 ## Setting maintenance flags
 
-Dashboard → environment page → **Settings**:
+Dashboard → environment page → **Settings → Zero-downtime**:
 
-- `always_enable_maintenance`: boolean. Default `false`.
-- `maintenance_on_drift`: boolean. Default `false`.
-- `maintenance_allowlist_ips`: newline-separated IPs (or CIDR — `203.0.113.0/24`). See [allowlist IPs](/docs/zero-downtime/allowlist-ips).
+- **Maintenance mode for every deploy** (`always_enable_maintenance`). Off by default.
+- **Maintenance mode when only a module is registered** (`maintenance_on_drift`). Off by default.
+- **Allowed IP addresses** (`maintenance_allowlist_ips`): one IP per line (or CIDR — `203.0.113.0/24`). See [allowlist IPs](/docs/zero-downtime/allowlist-ips).
 
 Changes take effect on the **next deploy** the agent picks up — no restart, no re-init.
 

@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Agent tokens
 description: How agents authenticate. Token format, generation, rotation, revocation.
 ---

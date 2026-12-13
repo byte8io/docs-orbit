@@ -31,7 +31,7 @@ The allowlist gives you a real production-shaped validation window without expos
 
 ## Setting it
 
-Dashboard → environment → **Maintenance allowlist IPs**. One IP (or CIDR) per line. Comments with `#` are ignored.
+Dashboard → environment → **Settings → Zero-downtime → Allowed IP addresses**. One IP (or CIDR) per line. Comments with `#` are ignored.
 
 ```
 # office VPN exit
